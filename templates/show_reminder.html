@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Reminders</title>
+    <style>
+        table{
+            width:80%;
+            margin:auto;
+            border-collapse:collapse;
+            margin-top:40px;
+            font-family:Arial;
+        }
+        th,td{
+            padding:10px;
+            border:1px solid #ccc;
+            text-align:center;
+        }
+        h2{text-align:center;margin-top:20px}
+
+        .pending{color:orange;font-weight:bold}
+        .take{color:green;font-weight:bold}
+
+        a{
+            background:red;
+            color:white;
+            padding:6px 12px;
+            text-decoration:none;
+            border-radius:4px;
+        }
+    </style>
+
+    <!-- Auto refresh every 60 seconds -->
+    <meta http-equiv="refresh" content="60">
+</head>
+
+<body>
+
+<h2>Your Medicine Reminders</h2>
+
+{% include "_flash.html" %}
+{% if overdue %}
+<p role="alert" style="text-align:center;color:red;font-weight:bold;">
+⚠️ {{ overdue|length }} reminder(s) overdue: please take your medicine.
+</p>
+{% endif %}
+<p style="text-align:center"><a href="/reminder" style="background:#007bff">+ Add Reminder</a>
+   <a href="/dashboard" style="background:#6c757d">Dashboard</a></p>
+
+<table>
+    <tr>
+        <th>Medicine</th>
+        <th>Dosage</th>
+        <th>Time</th>
+        <th>Date</th>
+        <th>Status</th>
+        <th>Action</th>
+    </tr>
+
+    {% for r in reminders %}
+    <tr {% if r.id in overdue %}style="background:#fff0f0"{% endif %}>
+        <td>{{ r.medicine_name }}</td>
+        <td>{{ r.dosage }}</td>
+        <td>{{ r.reminder_time }}</td>
+        <td>{{ r.reminder_date }}</td>
+        <td>
+            {% if r.status == 'taken' %}<span class="take">Taken ✓</span>
+            {% elif r.id in overdue %}<span style="color:red;font-weight:bold">Overdue</span>
+            {% else %}<span class="pending">Pending</span>{% endif %}
+        </td>
+        <td>
+            {% if r.status != 'taken' %}
+            <form method="POST" action="/reminder/{{ r.id }}/taken" style="display:inline">
+                <button style="background:green;color:white;border:0;padding:6px 12px;border-radius:4px;cursor:pointer">Mark taken</button>
+            </form>
+            {% endif %}
+            <form method="POST" action="/delete_reminder/{{ r.id }}" style="display:inline" onsubmit="return confirm('Delete this reminder?')">
+                <button style="background:red;color:white;border:0;padding:6px 12px;border-radius:4px;cursor:pointer">Delete</button>
+            </form>
+        </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6">No reminders yet.</td></tr>
+    {% endfor %}
+</table>
+
+</body>
+</html>

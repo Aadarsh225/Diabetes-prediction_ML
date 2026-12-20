@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}How the model works{% endblock %}
+{% macro body() %}
+<header class="page-head">
+    <h1>How the model works</h1>
+    <p>What GlucoSense learned from, how it was chosen, and how often it is right.</p>
+</header>
+{% if not metrics %}
+<div class="panel empty"><h2>No model report found</h2><p style="margin:0 auto">Run <code>python model.py</code> to train the model and create this report.</p></div>
+{% else %}
+<section class="panel">
+    <p>The model is <b>{{ metrics.model }}</b>. It learned from {{ metrics.train_size }} patient records in the Pima Indians
+        Diabetes dataset, and was tested on {{ metrics.test_size }} records it had never seen. Readings recorded as 0
+        (meaning not measured) are filled with the typical value from training.</p>
+    <div class="grid" style="margin-top:1rem;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+        {% set names = {'accuracy': 'of all predictions correct', 'recall': 'of diabetic patients caught',
+                        'precision': 'of "diabetic" predictions correct', 'f1': 'F1 score (precision and recall combined)',
+                        'roc_auc': 'ROC-AUC (ranking quality)'} %}
+        {% for key in ['recall', 'accuracy', 'precision', 'f1', 'roc_auc'] %}
+        <div class="stat"><b>{{ '%.0f'|format(metrics.test[key] * 100) }}%</b><span>{{ names[key] }}</span></div>
+        {% endfor %}
+    </div>
+    <p class="small muted" style="margin-top:1rem">For screening, missing a diabetic patient is worse than a false alarm,
+        so the model is tuned to catch more cases (recall) at the cost of some false alarms.</p>
+</section>
+
+<div class="grid grid-2">
+    <section class="panel">
+        <h2>Which readings matter most</h2>
+        {% set top = metrics.feature_importance.values()|max %}
+        <table class="contrib">
+            {% for name, v in metrics.feature_importance.items()|sort(attribute='1', reverse=true) %}
+            <tr><td>{{ labels.get(name, name) }}</td>
+                <td><div style="height:10px;border-radius:3px;background:var(--teal);width:{{ (v / top * 100)|round }}%"></div></td></tr>
+            {% endfor %}
+        </table>
+    </section>
+    <section class="panel">
+        <h2>Test results in detail</h2>
+        {% set cm = metrics.confusion_matrix %}
+        <table>
+            <tr><th></th><th class="num">Predicted healthy</th><th class="num">Predicted diabetic</th></tr>
+            <tr><th>Actually healthy</th><td class="num">{{ cm[0][0] }}</td><td class="num">{{ cm[0][1] }} <span class="small muted">false alarms</span></td></tr>
+            <tr><th>Actually diabetic</th><td class="num">{{ cm[1][0] }} <span class="small muted">missed</span></td><td class="num">{{ cm[1][1] }}</td></tr>
+        </table>
+        <h2 style="margin-top:1.5rem">Models compared</h2>
+        <table>
+            <tr><th>Model</th><th class="num">ROC-AUC (5-fold)</th></tr>
+            {% for name, score in metrics.cv_roc_auc.items()|sort(attribute='1', reverse=true) %}
+            <tr><td>{{ name }}{% if name == metrics.model %} <span class="tag neutral">chosen</span>{% endif %}</td><td class="num">{{ score }}</td></tr>
+            {% endfor %}
+        </table>
+    </section>
+</div>
+{% if metrics.roc_curve %}
+<div class="grid grid-2">
+    <section class="panel">
+        <h2>ROC curve</h2>
+        <p class="small muted">How well the model ranks diabetic patients above healthy ones at every possible cut-off.
+            The dashed line is a coin toss. The closer the curve hugs the top-left, the better.</p>
+        <canvas id="roc" height="230" role="img" aria-label="ROC curve, area under curve {{ metrics.test.roc_auc }}"></canvas>
+    </section>
+    <section class="panel">
+        <h2>Can you trust the percentage?</h2>
+        <p class="small muted">Each dot groups test patients by predicted risk and shows how many really had diabetes.
+            Dots on the dashed line mean the percentage is accurate. The model is calibrated, so a 30% risk means roughly 3 in 10 similar patients had diabetes.</p>
+        <canvas id="calib" height="230" role="img" aria-label="Calibration chart of predicted against actual diabetes rate"></canvas>
+    </section>
+</div>
+<section class="panel table-wrap">
+    <h2>Choosing the cut-off</h2>
+    <p class="small muted">GlucoSense classes {{ threshold }}% and above as diabetic. That cut-off was chosen on the training data as the highest one that still catches {{ ((metrics.target_recall or 0.8) * 100)|int }}% of diabetic patients. A lower cut-off catches more cases but raises
+        more false alarms. Counts are out of {{ metrics.test_size }} test patients, {{ metrics.confusion_matrix[1]|sum }} of them diabetic.</p>
+    <table>
+        <tr><th>Cut-off</th><th class="num">Diabetic patients caught</th><th class="num">Missed</th><th class="num">False alarms</th><th class="num">"Diabetic" calls that were right</th></tr>
+        {% for r in metrics.thresholds %}
+        <tr {% if r.threshold == metrics.threshold %}style="font-weight:700;background:var(--teal-tint)"{% endif %}>
+            <td>{{ (r.threshold * 100)|round|int }}%{% if r.threshold == metrics.threshold %} <span class="tag neutral">in use</span>{% endif %}</td>
+            <td class="num">{{ (r.recall * 100)|round|int }}%</td><td class="num">{{ r.missed }}</td>
+            <td class="num">{{ r.false_alarms }}</td><td class="num">{{ (r.precision * 100)|round|int }}%</td></tr>
+        {% endfor %}
+    </table>
+    <p class="small muted" style="margin-top:.8rem">Because the percentages are calibrated, the cut-off sits below 50%:
+        missing a diabetic patient costs more than a follow-up test that comes back normal.</p>
+</section>
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script>
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    const css = getComputedStyle(document.body), ink = css.getPropertyValue('--ink').trim();
+    Chart.defaults.color = css.getPropertyValue('--muted').trim(); Chart.defaults.borderColor = css.getPropertyValue('--line').trim();
+    const diag = { data: [{x: 0, y: 0}, {x: 1, y: 1}], borderColor: '#b9c5d2', borderDash: [5, 5], pointRadius: 0, borderWidth: 1.5 };
+    const axes = (xt, yt) => ({ x: { type: 'linear', min: 0, max: 1, title: { display: true, text: xt }, ticks: { callback: v => Math.round(v * 100) + '%' } },
+                               y: { min: 0, max: 1, title: { display: true, text: yt }, ticks: { callback: v => Math.round(v * 100) + '%' } } });
+    new Chart(document.getElementById('roc'), { type: 'line',
+        data: { datasets: [{ ...diag, label: 'Random' },
+            { label: 'Model', data: {{ metrics.roc_curve|tojson }}.map(([x, y]) => ({x, y})), borderColor: '#0e7c7b',
+              backgroundColor: 'rgba(14,124,123,.12)', fill: 'origin', pointRadius: 0, stepped: true, borderWidth: 2 }] },
+        options: { plugins: { legend: { display: false } }, scales: axes('Healthy patients flagged (false alarms)', 'Diabetic patients caught') } });
+    new Chart(document.getElementById('calib'), { type: 'line',
+        data: { datasets: [{ ...diag, label: 'Perfect' },
+            { label: 'Model', data: {{ metrics.calibration|tojson }}.map(([x, y]) => ({x, y})), borderColor: ink,
+              backgroundColor: ink, pointRadius: 5, borderWidth: 2 }] },
+        options: { plugins: { legend: { display: false } }, scales: axes('Predicted risk', 'Actually diabetic') } });
+</script>
+{% endif %}
+{% endif %}
+<p class="disclaimer">GlucoSense gives a screening estimate, not a medical diagnosis.</p>
+{% endmacro %}
+{% block content %}{{ body() }}{% endblock %}
+{% block bare %}
+<header class="topbar">
+    <a class="brand" href="/">{% include "_logo.html" %} GlucoSense</a>
+    <nav class="row" aria-label="Account">
+        <a class="btn ghost sm" href="{{ url_for('login') }}">Sign in</a>
+        <a class="btn sm" href="{{ url_for('register') }}">Create account</a>
+    </nav>
+</header>
+<main class="main" style="margin:0 auto">{{ body() }}</main>
+{% endblock %}

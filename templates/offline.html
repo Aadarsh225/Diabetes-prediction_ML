@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% set bare = true %}
+{% block title %}Offline{% endblock %}
+{% block bare %}
+<main class="main" style="margin:auto">
+    <div class="panel empty">
+        <h1>You're offline</h1>
+        <p style="margin:0 auto 1rem">GlucoSense needs a connection to load your results. Your data is safe. Reconnect and try again.</p>
+        <button class="btn" type="button" onclick="location.reload()">Try again</button>
+    </div>
+</main>
+{% endblock %}

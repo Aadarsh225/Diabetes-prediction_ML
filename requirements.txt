@@ -1,0 +1,14 @@
+# Runtime (pinned: model/pipeline.pkl must be loaded with the scikit-learn version that trained it)
+flask==3.1.2
+pandas==2.3.3
+numpy==2.3.5
+scikit-learn==1.7.2
+joblib==1.5.2
+reportlab==4.4.5
+python-dotenv==1.2.1
+google-genai==1.53.0
+waitress==3.0.2
+
+# Only for the exploration notebook (diabetes.ipynb)
+matplotlib==3.10.7
+seaborn==0.13.2

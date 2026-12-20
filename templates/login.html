@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% set bare = true %}
+{% block title %}Sign in{% endblock %}
+{% block bare %}
+<div class="auth">
+    {% include "_auth_side.html" %}
+    <main class="auth-form">
+        <div class="panel">
+            <h2>Sign in</h2>
+            {% include "_flash.html" %}
+            <form method="POST">
+                {{ csrf() }}
+                <div class="field"><label for="username">Username</label>
+                    <input id="username" name="username" autocomplete="username" required autofocus></div>
+                <div class="field"><label for="password">Password</label>
+                    <input id="password" type="password" name="password" autocomplete="current-password" required></div>
+                <button class="btn block" type="submit">Sign in</button>
+            </form>
+            <p class="small muted" style="margin-top:1rem">New here? <a href="{{ url_for('register') }}">Create an account</a></p>
+        </div>
+    </main>
+</div>
+{% endblock %}

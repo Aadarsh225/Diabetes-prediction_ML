@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Your result{% endblock %}
+{% block content %}
+{% set p = risk_probability %}
+{% set level = risk_level(p) %}
+<header class="page-head">
+    <h1>Your result</h1>
+    <p>Based on the values you entered just now.</p>
+</header>
+
+<section class="panel" aria-labelledby="risk-title">
+    <div class="risk-hero {{ level }}">
+        <div class="risk-number">{{ '%.0f'|format(p) }}<small>%</small></div>
+        <div>
+            <h2 id="risk-title" style="margin-bottom:.3rem">
+                {% if level == 'high' %}High risk: the model classes you as likely diabetic
+                {% elif level == 'mid' %}Moderate risk: below the diabetic threshold, worth watching
+                {% else %}Low risk: the model classes you as non-diabetic{% endif %}
+            </h2>
+            <p class="muted" style="margin:0">Estimated chance of diabetes for someone with your readings.
+                Results of {{ threshold }}% and above are classed as diabetic.</p>
+        </div>
+    </div>
+    {% include "_strip.html" %}
+</section>
+
+<div class="grid grid-2">
+    <section class="panel">
+        <h2>What drives this result</h2>
+        <p class="small muted">Percentage points each reading adds to (red) or takes away from (green) your risk,
+            compared with a typical patient in the training data.</p>
+        {% set biggest = (explanation|map(attribute=1)|map('abs')|max) or 1 %}
+        <table class="contrib">
+            {% for feature, raw in explanation %}
+            {% set value = raw if raw|abs >= 0.05 else 0 %}
+            <tr>
+                <td>{{ feature }}</td>
+                <td><div class="diverge"><i class="{{ 'up' if value > 0 else 'down' }}" style="width:{{ (value|abs / biggest * 50)|round(1) }}%"></i></div></td>
+                <td class="val {{ 'up' if value > 0 else ('down' if value < 0) }}">{{ '%+.1f'|format(value) if value else 'none' }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </section>
+
+    <div>
+        <section class="panel">
+            <h2>Trend across your tests</h2>
+            {% set f = future_risk %}
+            <p style="margin:0">
+                <span class="tag {{ 'high' if f.startswith('High') else ('mid' if f.startswith('Moderate') else ('low' if f.startswith('Low') else 'neutral')) }}">
+                    {{ f.split(':')[0] }}</span></p>
+            <p class="small muted" style="margin:.5rem 0 0">{{ f.split(':', 1)[1] if ':' in f else '' }}</p>
+        </section>
+        <section class="panel">
+            <h2>Your readings</h2>
+            <table>
+                <tr><td>Glucose</td><td class="num">{{ glucose }} mg/dL</td></tr>
+                <tr><td>Blood pressure</td><td class="num">{{ bp }} mm Hg</td></tr>
+                <tr><td>BMI</td><td class="num">{{ bmi }}</td></tr>
+                <tr><td>Insulin</td><td class="num">{{ insulin }} μU/mL</td></tr>
+                <tr><td>Age</td><td class="num">{{ age|int }}</td></tr>
+            </table>
+        </section>
+    </div>
+</div>
+
+<section class="panel no-print" aria-labelledby="sim-title">
+    <h2 id="sim-title">What if your readings changed?</h2>
+    <p class="small muted">Move the sliders to see how your risk would change. Nothing is saved.</p>
+    <div class="sim">
+        <div>
+            {% for name, label, lo, hi, step, unit in [('glucose', 'Glucose', 60, 250, 1, 'mg/dL'), ('bmi', 'BMI', 15, 55, 0.1, ''),
+                                                       ('bp', 'Blood pressure', 40, 120, 1, 'mm Hg'), ('age', 'Age', 18, 90, 1, 'yrs')] %}
+            {% set v = values[name] if values[name] else (lo + hi) // 2 %}
+            <div class="sim-row">
+                <label for="sim-{{ name }}">{{ label }}</label>
+                <input type="range" id="sim-{{ name }}" data-field="{{ name }}" min="{{ lo }}" max="{{ hi }}" step="{{ step }}"
+                       value="{{ [[v, lo]|max, hi]|min }}" aria-describedby="out-{{ name }}">
+                <output id="out-{{ name }}" for="sim-{{ name }}">{{ v }} <span class="small muted">{{ unit }}</span></output>
+            </div>
+            {% endfor %}
+            <button type="button" class="btn ghost sm" id="sim-reset">Reset to my readings</button>
+        </div>
+        <div class="sim-out" aria-live="polite">
+            <b id="sim-p">{{ '%.0f'|format(p) }}%</b>
+            <span id="sim-delta" class="small muted">same as now</span>
+        </div>
+    </div>
+</section>
+<script>
+(() => {
+    const base = {{ values|tojson }}, now = {{ p }};
+    const token = document.querySelector('meta[name=csrf-token]').content;
+    const sliders = [...document.querySelectorAll('.sim input[type=range]')];
+    const initial = sliders.map(s => s.value);
+    let timer;
+    async function run() {
+        const body = { ...base };
+        sliders.forEach(s => { body[s.dataset.field] = Number(s.value);
+            document.getElementById('out-' + s.dataset.field).firstChild.textContent = s.value + ' '; });
+        const res = await fetch('/api/predict', { method: 'POST', body: JSON.stringify(body),
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token } });
+        if (!res.ok) return;
+        const { probability } = await res.json();
+        const d = probability - now, out = document.getElementById('sim-p');
+        out.textContent = Math.round(probability) + '%';
+        out.style.color = probability >= {{ threshold }} ? 'var(--red)' : probability >= {{ threshold / 2 }} ? 'var(--amber)' : 'var(--green)';
+        document.getElementById('sim-delta').textContent = Math.abs(d) < 0.5 ? 'same as now'
+            : `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} points vs now`;
+    }
+    sliders.forEach(s => s.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 120); }));
+    document.getElementById('sim-reset').addEventListener('click', () => { sliders.forEach((s, i) => s.value = initial[i]); run(); });
+})();
+</script>
+
+<div class="row no-print">
+    <a class="btn" href="{{ url_for('food') }}">See my diet plan</a>
+    <a class="btn ghost" href="{{ url_for('report', history_id=history_id) }}">Download PDF report</a>
+    <a class="btn ghost" href="{{ url_for('dashboard') }}">View all results</a>
+    <a class="btn ghost" href="{{ url_for('index') }}">Start another test</a>
+</div>
+<p class="disclaimer">GlucoSense gives a screening estimate from a machine-learning model, not a medical diagnosis.
+    Talk to a doctor about your results, especially if your risk is moderate or high.</p>
+{% endblock %}

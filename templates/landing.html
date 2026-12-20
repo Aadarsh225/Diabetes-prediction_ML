@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% set bare = true %}
+{% block title %}Diabetes risk screening{% endblock %}
+{% block bare %}
+<header class="topbar">
+    <a class="brand" href="/">{% include "_logo.html" %} GlucoSense</a>
+    <nav class="row" aria-label="Account">
+        <a href="{{ url_for('model_info') }}">How it works</a>
+        <a class="btn ghost sm" href="{{ url_for('login') }}">Sign in</a>
+        <a class="btn sm" href="{{ url_for('register') }}">Create account</a>
+    </nav>
+</header>
+
+<main>
+    <section class="hero">
+        <div class="hero-copy">
+            <h1>Find out your type-2 diabetes risk from your last check-up.</h1>
+            <p>Enter eight routine measurements, like glucose, BMI and blood pressure. GlucoSense estimates your risk,
+                shows which readings drive it, and tracks how it changes between visits.</p>
+            <div class="row">
+                <a class="btn" href="{{ url_for('register') }}">Check my risk, free</a>
+                <a class="btn ghost" href="{{ url_for('login') }}">I have an account</a>
+            </div>
+        </div>
+        <figure class="panel hero-sample" aria-label="Example result">
+            <figcaption class="small muted">Example result</figcaption>
+            {% set p = (threshold * 0.8)|round|int %}
+            <div class="risk-hero mid" style="grid-template-columns:auto 1fr;gap:1.2rem">
+                <div class="risk-number" style="font-size:3.6rem">{{ p }}<small>%</small></div>
+                <p style="margin:0"><b>Moderate risk.</b> Below the diabetic cut-off, worth watching.</p>
+            </div>
+            {% include "_strip.html" %}
+            <table class="contrib small" style="margin-top:1rem">
+                {% for name, v in [('Glucose', 14.2), ('BMI', 6.1), ('Age', -3.4)] %}
+                <tr><td>{{ name }}</td>
+                    <td><div class="diverge"><i class="{{ 'up' if v > 0 else 'down' }}" style="width:{{ (v|abs / 14.2 * 50)|round }}%"></i></div></td>
+                    <td class="val {{ 'up' if v > 0 else 'down' }}">{{ '%+.1f'|format(v) }}</td></tr>
+                {% endfor %}
+            </table>
+        </figure>
+    </section>
+
+    <section class="band">
+        <div class="band-inner">
+            <h2>How it works</h2>
+            <ol class="steps">
+                <li><b>Enter your readings</b><span>Eight values from a routine check-up. Leave a test at 0 if you haven't had it.</span></li>
+                <li><b>See your risk and why</b><span>Your chance of diabetes, plus how much each reading pushes it up or down.</span></li>
+                <li><b>Track it over time</b><span>Log daily glucose, set medicine reminders and download a report for your doctor.</span></li>
+            </ol>
+        </div>
+    </section>
+
+    <section class="band light">
+        <div class="band-inner grid grid-2" style="align-items:center">
+            <div>
+                <h2>Open about how accurate it is</h2>
+                <p>The model was trained on {{ metrics.train_size if metrics else '614' }} patient records and tested on
+                    {{ metrics.test_size if metrics else '154' }} it had never seen. It is tuned to catch diabetic cases,
+                    so it would rather raise a false alarm than miss one.</p>
+                <a href="{{ url_for('model_info') }}">See the full model report</a>
+            </div>
+            {% if metrics %}
+            <div class="grid grid-2" style="gap:1rem">
+                <div class="stat"><b>{{ '%.0f'|format(metrics.test.recall * 100) }}%</b><span>of diabetic patients caught</span></div>
+                <div class="stat"><b>{{ '%.0f'|format(metrics.test.accuracy * 100) }}%</b><span>of predictions correct</span></div>
+                <div class="stat"><b>{{ '%.2f'|format(metrics.test.roc_auc) }}</b><span>ROC-AUC on held-out data</span></div>
+                <div class="stat"><b>3</b><span>models compared, best one chosen</span></div>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <p>GlucoSense gives a screening estimate, not a diagnosis. If you have symptoms such as excessive thirst,
+        frequent urination or blurred vision, see a doctor.</p>
+</footer>
+{% endblock %}

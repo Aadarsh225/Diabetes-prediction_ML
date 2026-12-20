@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}New test{% endblock %}
+{% block content %}
+{% set info = {
+    'age': ('years', 'Your age today.'),
+    'pregnancies': ('', 'Number of times pregnant. Enter 0 if none or not applicable.'),
+    'bmi': ('kg/m²', 'Weight in kg divided by height in metres squared.'),
+    'dpf': ('', 'Family-history score from your report. Around 0.47 is typical.'),
+    'glucose': ('mg/dL', 'Plasma glucose 2 hours into an oral glucose tolerance test.'),
+    'insulin': ('μU/mL', '2-hour serum insulin. Enter 0 if not measured.'),
+    'bp': ('mm Hg', 'Diastolic (lower) blood pressure. Enter 0 if not measured.'),
+    'skin': ('mm', 'Triceps skinfold thickness. Enter 0 if not measured.'),
+} %}
+{% set groups = [('About you', ['age', 'pregnancies', 'bmi', 'dpf']),
+                 ('Test results', ['glucose', 'insulin', 'bp', 'skin'])] %}
+<header class="page-head">
+    <h1>Check your diabetes risk</h1>
+    {% if last_date %}
+    <p>The form is filled in from your test on {{ last_date }}. Change anything that's different, then check again.</p>
+    {% else %}
+    <p>Enter the values from your latest check-up. Results are saved to <a href="{{ url_for('dashboard') }}">your results</a> so you can see trends.</p>
+    {% endif %}
+</header>
+<form method="POST" class="panel">
+    {{ csrf() }}
+    {% for title, names in groups %}
+    <fieldset>
+        <legend>{{ title }}</legend>
+        <div class="grid grid-2">
+        {% for name in names %}
+            {% set _, label, lo, hi = fields[name] %}
+            <div class="field">
+                <label for="{{ name }}">{{ label }} <span class="hint" id="{{ name }}-hint">{{ info[name][1] }}</span></label>
+                <div class="input-unit">
+                    <input id="{{ name }}" type="number" step="any" name="{{ name }}" min="{{ lo }}" max="{{ hi }}"
+                           value="{{ form.get(name, '') }}" aria-describedby="{{ name }}-hint" inputmode="decimal" required>
+                    {% if info[name][0] %}<span>{{ info[name][0] }}</span>{% endif %}
+                </div>
+                {% if name == 'bmi' %}
+                <details class="calc">
+                    <summary>Don't know your BMI? Work it out</summary>
+                    <div class="row" style="flex-wrap:nowrap;margin-top:.5rem">
+                        <div class="input-unit"><input id="height" type="number" min="100" max="230" inputmode="decimal" aria-label="Height in centimetres"><span>cm</span></div>
+                        <div class="input-unit"><input id="weight" type="number" min="25" max="250" step="0.1" inputmode="decimal" aria-label="Weight in kilograms"><span>kg</span></div>
+                    </div>
+                </details>
+                {% endif %}
+            </div>
+        {% endfor %}
+        </div>
+    </fieldset>
+    {% endfor %}
+    <div class="row">
+        <button class="btn" type="submit">Check my risk</button>
+        <span class="small muted">Takes under a second. This is a screening estimate, not a diagnosis.</span>
+    </div>
+</form>
+<script>
+    // BMI = weight (kg) / height (m)^2, written into the BMI field as you type.
+    const h = document.getElementById('height'), w = document.getElementById('weight'), bmi = document.getElementById('bmi');
+    const calc = () => { const m = h.value / 100; if (m > 0.9 && w.value > 0) bmi.value = (w.value / (m * m)).toFixed(1); };
+    h.addEventListener('input', calc); w.addEventListener('input', calc);
+</script>
+{% endblock %}

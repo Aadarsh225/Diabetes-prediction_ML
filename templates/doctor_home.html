@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}My patients{% endblock %}
+{% block content %}
+<header class="page-head">
+    <h1>My patients</h1>
+    <p>Patients who have shared their GlucoSense results with you. Anyone who needs attention comes first, then highest latest risk.
+        Patients add you from their Account page using your username, <b>{{ session.username }}</b>.</p>
+</header>
+{% if attention %}
+<div class="flash danger" role="status">{{ attention }} patient{{ 's need' if attention > 1 else ' needs' }} attention: low or very high readings this week, or a message waiting. They are listed first.</div>
+{% endif %}
+<section class="panel table-wrap">
+    {% if patients %}
+    <table>
+        <tr><th>Patient</th><th class="num">Tests</th><th class="num">Latest risk</th><th>Last test</th><th class="num">Glucose avg, 30 days</th><th>Needs attention</th><th></th></tr>
+        {% for p in patients %}
+        <tr>
+            <td><a href="{{ url_for('doctor_patient', pid=p.id) }}"><b>{{ p.username }}</b></a></td>
+            <td class="num">{{ p.tests }}</td>
+            <td class="num">{% if p.latest is not none %}
+                <span class="tag {{ risk_level(p.latest) }}">{{ p.latest|round|int }}%</span>
+                {% else %}<span class="muted">no tests</span>{% endif %}</td>
+            <td class="nowrap">{{ p.latest_date or '–' }}</td>
+            <td class="num">{{ (p.glucose_avg|int ~ ' mg/dL') if p.glucose_avg else '–' }}</td>
+            <td>{% if p.lows %}<span class="tag high">{{ p.lows }} low{{ 's' if p.lows > 1 }} this week</span> {% endif %}
+                {%- if p.very_high %}<span class="tag mid">{{ p.very_high }} over 250 this week</span> {% endif %}
+                {%- if p.unanswered %}<span class="tag neutral">{{ p.unanswered }} new message{{ 's' if p.unanswered > 1 }}</span>{% endif %}
+                {%- if not (p.lows or p.very_high or p.unanswered) %}<span class="muted">–</span>{% endif %}</td>
+            <td style="text-align:right"><a class="btn ghost sm" href="{{ url_for('doctor_patient', pid=p.id) }}">Open</a></td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+    <div class="empty"><h2>No patients yet</h2>
+        <p style="margin:0 auto">Give patients your username, <b>{{ session.username }}</b>. They add you under Account, then Share with a doctor.</p></div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+.env
+users.db
+uploads/
+logs/
+static/prescriptions/
+tests/
+*.ipynb
+.git/
+instance/

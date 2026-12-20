@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Reminders{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="120">{% endblock %}
+{% block content %}
+<header class="page-head">
+    <h1>Medicine reminders</h1>
+    <p>{% if overdue %}<span class="tag high">{{ overdue|length }} overdue</span> Mark each one as taken once you've had it.
+       {% else %}Keep track of when to take each medicine.{% endif %}</p>
+    <p class="row small" style="margin:0"><button type="button" class="btn ghost sm" id="enable-alerts" hidden>Turn on alerts in this browser</button>
+        <span id="alerts-status" class="muted"></span></p>
+</header>
+{% if adherence.expected %}
+<section class="panel grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+    {% set pc = adherence.percent %}
+    <div class="stat"><b style="color:{{ 'var(--green)' if pc >= 80 else ('var(--amber)' if pc >= 50 else 'var(--red)') }}">{{ pc }}%</b><span>doses taken, last 7 days</span></div>
+    <div class="stat"><b>{{ adherence.taken }} of {{ adherence.expected }}</b><span>doses marked taken</span></div>
+    <div class="stat"><b>{{ reminders|selectattr('frequency', 'equalto', 'daily')|list|length }}</b><span>daily medicines</span></div>
+</section>
+{% endif %}
+<div class="grid split">
+    <section class="panel table-wrap">
+        {% if reminders %}
+        <table>
+            <tr><th>Medicine</th><th>Schedule</th><th>Status</th><th></th></tr>
+            {% for r in reminders %}
+            <tr {% if r.overdue %}class="overdue"{% endif %}>
+                <td><b>{{ r.medicine_name }}</b><br><span class="small muted">{{ r.dosage }}</span></td>
+                <td>{% if r.frequency == 'daily' %}Every day at {{ r.reminder_time }}<br><span class="small muted nowrap">from {{ r.reminder_date }}</span>
+                    {% else %}Once, <span class="nowrap">{{ r.reminder_date }}</span><br><span class="small muted">at {{ r.reminder_time }}</span>{% endif %}</td>
+                <td>{% if r.taken %}<span class="tag low">{{ 'Taken today' if r.frequency == 'daily' else 'Taken' }}</span>
+                    {% elif r.overdue %}<span class="tag high">Overdue</span>
+                    {% elif r.due.strftime('%Y-%m-%d') == today %}<span class="tag mid">Due at {{ r.reminder_time }}</span>
+                    {% else %}<span class="tag neutral">Upcoming</span>{% endif %}</td>
+                <td><div class="row" style="justify-content:flex-end;flex-wrap:nowrap">
+                    {% if not r.taken %}
+                    <form class="inline" method="POST" action="{{ url_for('mark_reminder_taken', rid=r.id) }}">{{ csrf() }}
+                        <button class="btn sm" type="submit" aria-label="Mark {{ r.medicine_name }} as taken">Mark taken</button></form>
+                    {% endif %}
+                    <form class="inline" method="POST" action="{{ url_for('delete_reminder', rid=r.id) }}" onsubmit="return confirm('Delete the reminder for {{ r.medicine_name }}?')">{{ csrf() }}
+                        <button class="btn danger sm" type="submit" aria-label="Delete reminder for {{ r.medicine_name }}">Delete</button></form>
+                </div></td>
+            </tr>
+            {% endfor %}
+        </table>
+        {% else %}
+        <div class="empty"><h2>No reminders yet</h2><p style="margin:0 auto">Add your first medicine with the form.</p></div>
+        {% endif %}
+    </section>
+    <form class="panel" method="POST" action="{{ url_for('reminder') }}">
+        {{ csrf() }}
+        <h2>Add a reminder</h2>
+        <div class="field"><label for="med_name">Medicine</label><input id="med_name" name="med_name" maxlength="100" placeholder="e.g. Metformin" required></div>
+        <div class="field"><label for="dosage">Dose</label><input id="dosage" name="dosage" maxlength="50" placeholder="e.g. 500 mg" required></div>
+        <div class="grid" style="gap:.6rem;grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+            <div class="field"><label for="date">Start date</label><input id="date" type="date" name="date" required></div>
+            <div class="field"><label for="time">Time</label><input id="time" type="time" name="time" required></div>
+        </div>
+        <fieldset style="margin-bottom:1rem"><legend style="font-size:1rem;margin-bottom:.4rem">How often?</legend>
+            <label style="font-weight:400"><input type="radio" name="frequency" value="daily" checked style="width:auto"> Every day</label>
+            <label style="font-weight:400"><input type="radio" name="frequency" value="once" style="width:auto"> Just once</label>
+        </fieldset>
+        <button class="btn block" type="submit">Add reminder</button>
+    </form>
+</div>
+{% endblock %}

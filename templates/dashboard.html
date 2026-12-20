@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}My results{% endblock %}
+{% block content %}
+<header class="page-head row" style="justify-content:space-between">
+    <div><h1>My results</h1><p style="margin:0">Every test you have taken, newest first.</p></div>
+    <div class="row"><a class="btn ghost" href="{{ url_for('visit_summary') }}">Visit summary (PDF)</a>
+        <a class="btn ghost" href="{{ url_for('glucose') }}">Log a glucose reading</a>
+        <a class="btn" href="{{ url_for('index') }}">Start a new test</a></div>
+</header>
+
+<section class="panel">
+    <h2>This week</h2>
+    <ul class="insights">{% for line in insights %}<li>{{ line }}</li>{% endfor %}</ul>
+</section>
+
+{% if doctors or notes %}
+<section class="panel" id="messages">
+    <h2>Messages with your doctor</h2>
+    {% for n in notes %}<div class="note{{ ' from-patient' if n.from_patient }}"><p>{{ n.text }}</p>
+        <span class="small muted">{{ 'You to ' ~ n.doctor if n.from_patient else n.doctor }}, {{ n.created_at }}</span></div>
+    {% else %}<p class="muted">No messages yet.</p>{% endfor %}
+    {% if doctors %}
+    <form method="POST" action="{{ url_for('message_doctor') }}">
+        {{ csrf() }}
+        {% if doctors|length == 1 %}<input type="hidden" name="doctor" value="{{ doctors[0].id }}">{% else %}
+        <div class="field"><label for="doctor">To</label>
+            <select id="doctor" name="doctor">{% for d in doctors %}<option value="{{ d.id }}">{{ d.username }}</option>{% endfor %}</select></div>
+        {% endif %}
+        <div class="field"><label for="msg">Message to {{ doctors[0].username if doctors|length == 1 else 'your doctor' }}</label>
+            <textarea id="msg" name="text" maxlength="2000" rows="3" placeholder="e.g. My fasting readings were high on Tuesday after a late dinner." required></textarea></div>
+        <button class="btn" type="submit">Send message</button>
+        <p class="small muted" style="margin-top:.6rem">Not for emergencies. If you feel unwell, call your local emergency number.</p>
+    </form>
+    {% endif %}
+</section>
+{% endif %}
+
+{% if history %}
+{% set latest = history[0] %}
+<section class="panel grid grid-3">
+    <div class="stat"><b>{{ history|length }}</b><span>tests taken</span></div>
+    <div class="stat"><b>{{ (latest.probability|round|int ~ '%') if latest.probability is not none else latest.result }}</b><span>latest risk ({{ latest.date[:10] }})</span></div>
+    {% if history|length > 1 and latest.probability is not none and history[1].probability is not none %}
+    {% set d = latest.probability - history[1].probability %}
+    <div class="stat"><b style="color:{{ 'var(--red)' if d > 0 else 'var(--green)' }}">{{ '%+.1f'|format(d) }} pts</b><span>change since previous test</span></div>
+    {% else %}
+    <div class="stat"><b>{{ latest.glucose }}</b><span>latest glucose (mg/dL)</span></div>
+    {% endif %}
+</section>
+
+{% if history|length > 1 %}
+<section class="panel">
+    <h2>Glucose and risk over time</h2>
+    <canvas id="trend" height="110" role="img" aria-label="Line chart of glucose and risk over your tests"></canvas>
+</section>
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script>
+    const d = {{ chart|tojson }};
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    const css = getComputedStyle(document.body), ink = css.getPropertyValue('--ink').trim();
+    Chart.defaults.color = css.getPropertyValue('--muted').trim(); Chart.defaults.borderColor = css.getPropertyValue('--line').trim();
+    new Chart(document.getElementById('trend'), {
+        type: 'line',
+        data: { labels: d.labels, datasets: [
+            { label: 'Glucose (mg/dL)', data: d.glucose, borderColor: '#0e7c7b', backgroundColor: '#0e7c7b', yAxisID: 'y', tension: .25 },
+            { label: 'Risk (%)', data: d.probability, borderColor: '#c8102e', backgroundColor: '#c8102e', borderDash: [6, 4], yAxisID: 'y1', tension: .25, spanGaps: true },
+        ]},
+        options: { interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { labels: { usePointStyle: true, boxHeight: 6 } } },
+            scales: { x: { grid: { display: false } }, y: { title: { display: true, text: 'mg/dL' } },
+                      y1: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false }, ticks: { callback: v => v + '%' } } } }
+    });
+</script>
+{% endif %}
+
+<section class="panel table-wrap">
+    <h2>History</h2>
+    <table>
+        <tr><th>Date</th><th>Result</th><th class="num">Risk</th><th class="num">Glucose</th><th class="num">BMI</th>
+            <th class="num">Blood pressure</th><th class="num">Age</th><th><span class="sr-only">Report</span></th></tr>
+        {% for row in history %}
+        <tr>
+            <td class="nowrap">{{ row.date }}</td>
+            <td><span class="tag {{ 'high' if row.result == 'Diabetic' else 'low' }}">{{ row.result }}</span>{% if row.model_version != model_version %}<br><span class="small muted" title="Scored by an earlier version of the model, before the {{ threshold }}% cut-off was introduced">earlier model</span>{% endif %}</td>
+            <td class="num">{{ (row.probability|round|int ~ '%') if row.probability is not none else '–' }}</td>
+            <td class="num">{{ row.glucose }}</td>
+            <td class="num">{{ row.bmi }}</td>
+            <td class="num">{{ row.bp }}</td>
+            <td class="num">{{ row.age|int }}</td>
+            <td><a class="btn ghost sm" href="{{ url_for('report', history_id=row.id) }}">PDF report</a></td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% if history|selectattr('model_version', 'ne', model_version)|list %}
+    <p class="small muted" style="margin-top:.8rem">Results marked "earlier model" were scored before the model was recalibrated.
+        Their labels used a 50% cut-off; today's model uses {{ threshold }}%. Take a new test for an up-to-date estimate.</p>
+    {% endif %}
+</section>
+{% else %}
+<div class="panel empty">
+    <h2>No results yet</h2>
+    <p style="margin:0 auto">Take your first test to see your risk and start tracking it over time.</p>
+    <a class="btn" href="{{ url_for('index') }}">Take your first test</a>
+</div>
+{% endif %}
+{% endblock %}

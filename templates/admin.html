@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Admin overview{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Overview</h1><p>Everyone using GlucoSense and every test taken.</p></header>
+<section class="panel grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+    <div class="stat"><b>{{ stats.users }}</b><span>registered patients</span></div>
+    <div class="stat"><b>{{ stats.doctors }}</b><span>doctors</span></div>
+    <div class="stat"><b>{{ stats.tests }}</b><span>tests taken</span></div>
+    <div class="stat"><b>{{ stats.diabetic_pct }}%</b><span>of tests classed diabetic</span></div>
+</section>
+<div class="grid grid-2">
+    <section class="panel">
+        <h2>Tests per day, last 30 days</h2>
+        <canvas id="perday" height="160" role="img" aria-label="Bar chart of tests taken per day"></canvas>
+    </section>
+    <section class="panel">
+        <h2>How risk is spread across tests</h2>
+        <canvas id="buckets" height="160" role="img" aria-label="Bar chart of tests grouped by predicted risk"></canvas>
+    </section>
+</div>
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script>
+    const c = {{ charts|tojson }};
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    const css = getComputedStyle(document.body), ink = css.getPropertyValue('--ink').trim();
+    Chart.defaults.color = css.getPropertyValue('--muted').trim(); Chart.defaults.borderColor = css.getPropertyValue('--line').trim();
+    const opts = { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } } };
+    new Chart(document.getElementById('perday'), { type: 'bar', options: opts,
+        data: { labels: c.days, datasets: [{ data: c.per_day, backgroundColor: '#0e7c7b', borderRadius: 3 }] } });
+    new Chart(document.getElementById('buckets'), { type: 'bar', options: opts,
+        data: { labels: c.buckets.map((_, i) => `${i * 10}–${i * 10 + 10}%`),
+                datasets: [{ data: c.buckets, borderRadius: 3,
+                             backgroundColor: c.buckets.map((_, i) => i * 10 >= {{ threshold }} ? '#c8102e' : (i + 1) * 10 > {{ threshold / 2 }} ? '#b77f00' : '#2e7d4f') }] } });
+</script>
+<div class="grid grid-2" style="align-items:start">
+    <section class="panel table-wrap">
+        <h2>Users</h2>
+        <form class="row" method="GET" role="search" style="margin-bottom:.8rem">
+            <label class="sr-only" for="q">Search users by username</label>
+            <input id="q" type="search" name="q" value="{{ q }}" placeholder="Search by username" style="flex:1">
+            <button class="btn ghost" type="submit">Search</button>
+            {% if q %}<a class="small" href="{{ url_for('admin_dashboard') }}">Clear</a>{% endif %}
+        </form>
+        {% if q and not users %}<p class="muted">No users match "{{ q }}".</p>{% endif %}
+        <table>
+            <tr><th>Username</th><th>Role</th><th></th></tr>
+            {% for u in users %}
+            <tr><td>{{ u.username }}</td>
+                <td>{% if u.role == 'admin' %}<span class="tag neutral">Admin</span>{% else %}
+                    <form class="inline" method="POST" action="{{ url_for('admin_set_role', user_id=u.id) }}">{{ csrf() }}
+                        <label class="sr-only" for="role-{{ u.id }}">Role for {{ u.username }}</label>
+                        <select id="role-{{ u.id }}" name="role" onchange="this.form.submit()" style="width:auto;padding:.25rem .5rem">
+                            <option value="user" {{ 'selected' if u.role == 'user' }}>Patient</option>
+                            <option value="doctor" {{ 'selected' if u.role == 'doctor' }}>Doctor</option>
+                        </select><noscript><button class="btn sm" type="submit">Save</button></noscript></form>{% endif %}</td>
+                <td style="text-align:right">{% if u.role != 'admin' %}
+                    <form class="inline" method="POST" action="{{ url_for('admin_delete_user', user_id=u.id) }}"
+                          onsubmit="return confirm('Delete {{ u.username }} and all of their data? This cannot be undone.')">{{ csrf() }}
+                        <button class="btn danger sm" type="submit" aria-label="Delete {{ u.username }}">Delete</button></form>
+                {% endif %}</td></tr>
+            {% endfor %}
+        </table>
+    </section>
+    <section class="panel table-wrap">
+        <h2>Tests</h2>
+        <table>
+            <tr><th>Date</th><th>User</th><th>Result</th><th></th></tr>
+            {% for h in histories %}
+            <tr><td class="nowrap">{{ h.date[5:] }}</td><td>{{ h.username }}</td>
+                <td><span class="tag {{ 'high' if h.result == 'Diabetic' else 'low' }}">{{ h.result }}{% if h.probability is not none %} · {{ h.probability|round|int }}%{% endif %}</span></td>
+                <td><a class="btn ghost sm" href="{{ url_for('report', history_id=h.id) }}">PDF</a></td></tr>
+            {% else %}
+            <tr><td colspan="4" class="muted">No tests yet.</td></tr>
+            {% endfor %}
+        </table>
+    </section>
+</div>
+{% endblock %}

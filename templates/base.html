@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% endblock %} · GlucoSense</title>
+    <meta name="description" content="GlucoSense estimates type-2 diabetes risk from routine health readings and explains the result.">
+    <meta name="csrf-token" content="{{ csrf_value() }}">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+    <meta name="theme-color" content="#14213d">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+{% if session.user_id and not bare %}
+<div class="shell">
+    <aside class="sidebar">
+        <a class="brand" href="{{ url_for('home') }}">{% include "_logo.html" %} GlucoSense</a>
+        <nav class="nav" aria-label="Main">
+            {% macro item(endpoint, label, ep=request.endpoint) %}<a href="{{ url_for(endpoint) }}" {% if ep == endpoint %}aria-current="page"{% endif %}>{{ label }}</a>{% endmacro %}
+            {% if session.role == 'admin' %}
+                {{ item('admin_dashboard', 'Overview') }}
+                {{ item('admin_activity', 'Activity log') }}
+            {% elif session.role == 'doctor' %}
+                {{ item('doctor_home', 'My patients') }}
+            {% else %}
+                {{ item('index', 'New test') }}
+                {{ item('dashboard', 'My results') }}
+                {{ item('glucose', 'Glucose log') }}
+                {{ item('food', 'Diet plan') }}
+                {{ item('show_reminder', 'Reminders') }}
+                {{ item('view_prescriptions', 'Prescriptions') }}
+                {{ item('chatbot', 'Ask the assistant') }}
+            {% endif %}
+            <div class="sep"></div>
+            {{ item('model_info', 'How the model works') }}
+            {{ item('account', 'Account') }}
+            <form method="POST" action="{{ url_for('logout') }}">{{ csrf() }}<button type="submit">Log out</button></form>
+        </nav>
+        <div class="who">Signed in as {{ session.username }}</div>
+    </aside>
+    <main class="main" id="main">
+        {% include "_flash.html" %}
+        {% block content %}{% endblock %}
+    </main>
+</div>
+{% else %}
+    {% block bare %}{% endblock %}
+{% endif %}
+{% if session.user_id and session.role == 'user' %}
+<script src="{{ url_for('static', filename='js/reminders.js') }}" defer></script>
+{% endif %}
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});</script>
+</body>
+</html>

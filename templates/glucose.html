@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Glucose log{% endblock %}
+{% block content %}
+<header class="page-head">
+    <h1>Glucose log</h1>
+    <p>Record finger-prick or meter readings between check-ups. The target range for most people with diabetes is 70–180 mg/dL.</p>
+</header>
+
+{% if stats %}
+<section class="panel grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))" aria-label="Last 30 days">
+    <div class="stat"><b>{{ stats.mean }}</b><span>average mg/dL, last 30 days</span></div>
+    <div class="stat"><b>{{ stats.in_range }}%</b><span>of readings in 70–180 range</span></div>
+    <div class="stat"><b>{{ stats.gmi }}%</b><span>estimated HbA1c (GMI)</span></div>
+    <div class="stat"><b style="{{ 'color:var(--red)' if stats.lows }}">{{ stats.lows }}</b><span>low readings (under 70)</span></div>
+</section>
+{% endif %}
+
+<div class="grid split">
+    <div>
+        {% if chart|length > 1 %}
+        <section class="panel">
+            <h2>Last 30 days</h2>
+            <canvas id="gchart" height="130" role="img" aria-label="Glucose readings over the last 30 days with the 70 to 180 target band"></canvas>
+        </section>
+        <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+        <script src="{{ url_for('static', filename='vendor/chartjs-adapter-date-fns.bundle.min.js') }}"></script>
+        <script>
+            const pts = {{ chart|tojson }};
+            const first = pts[0].x, last = pts[pts.length - 1].x;
+            const colour = v => v < 70 ? '#c8102e' : v > 180 ? '#b77f00' : '#0e7c7b';
+            Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+            const css = getComputedStyle(document.body), ink = css.getPropertyValue('--ink').trim();
+    Chart.defaults.color = css.getPropertyValue('--muted').trim(); Chart.defaults.borderColor = css.getPropertyValue('--line').trim();
+            new Chart(document.getElementById('gchart'), {
+                type: 'line',
+                data: { datasets: [
+                    { label: 'Target 70', data: [{x: first, y: 70}, {x: last, y: 70}], borderWidth: 0, pointRadius: 0 },
+                    { label: 'Target range', data: [{x: first, y: 180}, {x: last, y: 180}], borderWidth: 0, pointRadius: 0,
+                      fill: '-1', backgroundColor: 'rgba(14,124,123,.10)' },
+                    { label: 'Reading', data: pts, borderColor: ink, borderWidth: 1.5, tension: .2,
+                      pointRadius: 4, pointBackgroundColor: pts.map(p => colour(p.y)), pointBorderColor: pts.map(p => colour(p.y)) },
+                ]},
+                options: {
+                    parsing: { xAxisKey: 'x', yAxisKey: 'y' },
+                    plugins: { legend: { display: false },
+                               tooltip: { filter: i => i.datasetIndex === 2,
+                                          callbacks: { label: c => `${c.parsed.y} mg/dL (${pts[c.dataIndex].context})` } } },
+                    scales: { x: { type: 'time', time: { unit: 'day', tooltipFormat: 'd MMM, HH:mm' }, grid: { display: false } },
+                              y: { suggestedMin: 50, suggestedMax: 220, title: { display: true, text: 'mg/dL' } } }
+                }
+            });
+        </script>
+        {% endif %}
+
+        <section class="panel table-wrap">
+            <div class="row" style="justify-content:space-between"><h2>All readings</h2>
+                {% if rows %}<a class="btn ghost sm" href="{{ url_for('export_glucose') }}">Download CSV</a>{% endif %}</div>
+            {% if rows %}
+            <table>
+                <tr><th>When</th><th>Taken</th><th class="num">mg/dL</th><th>Note</th><th></th></tr>
+                {% for r in rows %}
+                {% set f = flag(r.value, r.context) %}
+                <tr>
+                    <td class="nowrap">{{ r.taken_at }}</td>
+                    <td>{{ r.context }}</td>
+                    <td class="num"><span class="tag {{ {'low': 'high', 'high': 'high', 'mid': 'mid', 'ok': 'low'}[f] }}"
+                        title="{{ {'low': 'Low', 'high': 'High', 'mid': 'Above normal', 'ok': 'Normal'}[f] }}">{{ r.value|round|int }}</span></td>
+                    <td class="small">{{ r.note }}</td>
+                    <td style="text-align:right">
+                        <form class="inline" method="POST" action="{{ url_for('delete_glucose', gid=r.id) }}" onsubmit="return confirm('Delete this reading?')">{{ csrf() }}
+                            <button class="btn danger sm" type="submit" aria-label="Delete reading from {{ r.taken_at }}">Delete</button></form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+            <p class="small muted" style="margin-top:.8rem">Colours follow ADA ranges. Fasting: under 100 normal, 100–125 above normal, 126 and over high.
+                Other times: under 140 normal, 140–199 above normal, 200 and over high. Under 70 is low at any time.</p>
+            {% else %}
+            <div class="empty"><h2>No readings yet</h2><p style="margin:0 auto">Add your first reading with the form.</p></div>
+            {% endif %}
+        </section>
+    </div>
+
+    <form class="panel" method="POST">
+        {{ csrf() }}
+        <h2>Add a reading</h2>
+        <div class="field"><label for="value">Blood glucose</label>
+            <div class="input-unit"><input id="value" type="number" name="value" min="20" max="600" step="1" inputmode="numeric" required><span>mg/dL</span></div></div>
+        <div class="field"><label for="context">When was it taken?</label>
+            <select id="context" name="context">{% for c in contexts %}<option>{{ c }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="taken_at">Date and time</label>
+            <input id="taken_at" type="datetime-local" name="taken_at" value="{{ now }}" required></div>
+        <div class="field"><label for="note">Note <span class="hint">Optional, e.g. "after a long walk"</span></label>
+            <input id="note" name="note" maxlength="200"></div>
+        <button class="btn block" type="submit">Save reading</button>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Account{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Account</h1><p>Signed in as <b>{{ session.username }}</b>
+    {% if session.role != 'user' %}<span class="tag neutral">{{ session.role|capitalize }}</span>{% endif %}</p></header>
+
+<div class="grid grid-2" style="align-items:start">
+    <div>
+        {% if session.role == 'user' %}
+        <section class="panel">
+            <h2>Share with a doctor</h2>
+            <p class="small muted">A doctor you add can see your test results and glucose log, download your reports and leave you notes.
+                They can't change anything. You can stop sharing at any time.</p>
+            {% for d in doctors %}
+            <div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:.5rem 0">
+                <span><b>{{ d.username }}</b> <span class="small muted">since {{ d.created_at[:10] }}</span></span>
+                <form class="inline" method="POST" action="{{ url_for('stop_sharing', doctor_id=d.id) }}">{{ csrf() }}
+                    <button class="btn danger sm" type="submit">Stop sharing</button></form>
+            </div>
+            {% endfor %}
+            <form method="POST" action="{{ url_for('share_with_doctor') }}" style="margin-top:1rem">
+                {{ csrf() }}
+                <label for="doctor">Doctor's GlucoSense username</label>
+                <div class="row" style="flex-wrap:nowrap"><input id="doctor" name="doctor" required><button class="btn" type="submit">Share</button></div>
+            </form>
+        </section>
+        {% endif %}
+
+        <section class="panel">
+            <h2>Your data</h2>
+            <p class="small muted">Download everything GlucoSense stores about you: tests, glucose readings, reminders, notes and chats, as one JSON file.</p>
+            <a class="btn ghost" href="{{ url_for('export_data') }}">Download my data</a>
+        </section>
+    </div>
+
+    <div>
+        <form class="panel" method="POST">
+            {{ csrf() }}
+            <h2>Change password</h2>
+            <div class="field"><label for="current">Current password</label>
+                <input id="current" type="password" name="current" autocomplete="current-password" required></div>
+            <div class="field"><label for="new">New password <span class="hint">At least 8 characters</span></label>
+                <input id="new" type="password" name="new" autocomplete="new-password" minlength="8" required></div>
+            <div class="field"><label for="confirm">Repeat new password</label>
+                <input id="confirm" type="password" name="confirm" autocomplete="new-password" minlength="8" required></div>
+            <button class="btn" type="submit">Change password</button>
+        </form>
+
+        {% if session.role != 'admin' %}
+        <form class="panel" method="POST" action="{{ url_for('delete_account') }}" style="border-color:var(--red)"
+              onsubmit="return confirm('Delete your account and all of your data? This cannot be undone.')">
+            {{ csrf() }}
+            <h2>Delete account</h2>
+            <p class="small muted">Permanently removes your account, results, readings, reminders, prescriptions and chats.
+                Download your data first if you want a copy.</p>
+            <div class="field"><label for="del-pw">Enter your password to confirm</label>
+                <input id="del-pw" type="password" name="password" autocomplete="current-password" required></div>
+            <button class="btn danger" type="submit">Delete my account</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

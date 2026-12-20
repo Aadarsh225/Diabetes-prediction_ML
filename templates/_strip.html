@@ -1,0 +1,11 @@
+{# Risk bar. Needs `p` (risk %) and `threshold` (cut-off %, from the trained model). #}
+{% set cols = (threshold / 2) ~ 'fr ' ~ (threshold / 2) ~ 'fr ' ~ (100 - threshold) ~ 'fr' %}
+<div class="strip" role="img" aria-label="Risk scale from 0 to 100 percent. Classed diabetic from {{ threshold }} percent. This result is {{ '%.0f'|format(p) }} percent.">
+    <div class="strip-bar" style="grid-template-columns: {{ cols }}"><i></i><i></i><i></i></div>
+    <div class="marker" style="--p: {{ p }}%"></div>
+    <div class="strip-legend small muted" aria-hidden="true">
+        <span><i style="background:#9bd3b2"></i>Low, under {{ (threshold / 2)|round|int }}%</span>
+        <span><i style="background:#f1d27a"></i>Moderate</span>
+        <span><i style="background:#ec9aa6"></i>High, {{ threshold }}% and over (classed diabetic)</span>
+    </div>
+</div>

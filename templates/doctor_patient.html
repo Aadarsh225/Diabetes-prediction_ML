@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ patient.username }}{% endblock %}
+{% block content %}
+<header class="page-head">
+    <p class="small" style="margin:0"><a href="{{ url_for('doctor_home') }}">My patients</a></p>
+    <h1>{{ patient.username }}</h1>
+    <p>Shared with you. You can see results and glucose readings, and message the patient.</p>
+    <a class="btn ghost sm" href="{{ url_for('visit_summary', patient=patient.id) }}">30-day visit summary (PDF)</a>
+</header>
+
+<section class="panel grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+    {% set latest = history[0] if history else none %}
+    <div class="stat"><b>{{ (latest.probability|round|int ~ '%') if latest and latest.probability is not none else '–' }}</b><span>latest risk{{ ' (' ~ latest.date[:10] ~ ')' if latest }}</span></div>
+    <div class="stat"><b>{{ history|length }}</b><span>tests taken</span></div>
+    <div class="stat"><b>{{ stats.mean if stats else '–' }}</b><span>glucose avg, 30 days (mg/dL)</span></div>
+    <div class="stat"><b>{{ (stats.in_range ~ '%') if stats else '–' }}</b><span>readings in 70–180 range</span></div>
+</section>
+
+<div class="grid split">
+    <div>
+        <section class="panel">
+            <h2>Risk trend</h2>
+            <p style="margin:0"><span class="tag {{ 'high' if forecast.startswith('High') else ('mid' if forecast.startswith('Moderate') else ('low' if forecast.startswith('Low') else 'neutral')) }}">{{ forecast.split(':')[0] }}</span>
+                <span class="small muted">{{ forecast.split(':', 1)[1] if ':' in forecast else '' }}</span></p>
+            {% if history|length > 1 %}<canvas id="trend" height="120" style="margin-top:1rem" role="img" aria-label="Glucose and risk across tests"></canvas>{% endif %}
+        </section>
+        <section class="panel table-wrap">
+            <h2>Tests</h2>
+            {% if history %}
+            <table>
+                <tr><th>Date</th><th class="num">Risk</th><th class="num">Glucose</th><th class="num">BMI</th><th class="num">BP</th><th class="num">Age</th><th></th></tr>
+                {% for r in history %}
+                <tr><td class="nowrap">{{ r.date }}</td>
+                    <td class="num"><span class="tag {{ 'high' if r.result == 'Diabetic' else 'low' }}">{{ (r.probability|round|int ~ '%') if r.probability is not none else r.result }}</span>{% if r.model_version != model_version %}<br><span class="small muted" title="Scored by an earlier version of the model, before the {{ threshold }}% cut-off was introduced">earlier model</span>{% endif %}</td>
+                    <td class="num">{{ r.glucose|int }}</td><td class="num">{{ r.bmi }}</td><td class="num">{{ r.bp|int }}</td><td class="num">{{ r.age|int }}</td>
+                    <td><a class="btn ghost sm" href="{{ url_for('report', history_id=r.id) }}">PDF</a></td></tr>
+                {% endfor %}
+            </table>
+            {% else %}<p class="muted">No tests yet.</p>{% endif %}
+        </section>
+        <section class="panel table-wrap">
+            <div class="row" style="justify-content:space-between"><h2>Recent glucose readings</h2>
+                {% if logs %}<a class="btn ghost sm" href="{{ url_for('export_glucose', patient=patient.id) }}">Download CSV</a>{% endif %}</div>
+            {% if logs %}
+            <table>
+                <tr><th>When</th><th>Taken</th><th class="num">mg/dL</th><th>Note</th></tr>
+                {% for r in logs %}{% set f = flag(r.value, r.context) %}
+                <tr><td class="nowrap">{{ r.taken_at }}</td><td>{{ r.context }}</td>
+                    <td class="num"><span class="tag {{ {'low': 'high', 'high': 'high', 'mid': 'mid', 'ok': 'low'}[f] }}">{{ r.value|int }}</span></td>
+                    <td class="small">{{ r.note }}</td></tr>
+                {% endfor %}
+            </table>
+            {% else %}<p class="muted">No readings logged.</p>{% endif %}
+        </section>
+    </div>
+    <div>
+        <form class="panel" method="POST">
+            {{ csrf() }}
+            <h2>Send a message</h2>
+            <div class="field"><label for="text">Message for {{ patient.username }}</label>
+                <textarea id="text" name="text" maxlength="2000" placeholder="e.g. Fasting readings are improving. Keep the evening walks and recheck HbA1c in 3 months." required></textarea></div>
+            <button class="btn block" type="submit">Send message</button>
+        </form>
+        <section class="panel">
+            <h2>Conversation</h2>
+            {% for n in notes %}
+            <div class="note{{ ' from-patient' if n.from_patient }}"><p>{{ n.text }}</p>
+                <span class="small muted">{{ patient.username if n.from_patient else 'You' }}, {{ n.created_at }}</span></div>
+            {% else %}<p class="muted">No messages yet.</p>{% endfor %}
+        </section>
+    </div>
+</div>
+{% if history|length > 1 %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script>
+    const d = {{ chart|tojson }};
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    const css = getComputedStyle(document.body), ink = css.getPropertyValue('--ink').trim();
+    Chart.defaults.color = css.getPropertyValue('--muted').trim(); Chart.defaults.borderColor = css.getPropertyValue('--line').trim();
+    new Chart(document.getElementById('trend'), { type: 'line',
+        data: { labels: d.labels, datasets: [
+            { label: 'Glucose (mg/dL)', data: d.glucose, borderColor: '#0e7c7b', backgroundColor: '#0e7c7b', yAxisID: 'y', tension: .25 },
+            { label: 'Risk (%)', data: d.probability, borderColor: '#c8102e', backgroundColor: '#c8102e', borderDash: [6, 4], yAxisID: 'y1', tension: .25, spanGaps: true }] },
+        options: { interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { usePointStyle: true, boxHeight: 6 } } },
+            scales: { x: { grid: { display: false } }, y1: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false } } } } });
+</script>
+{% endif %}
+{% endblock %}

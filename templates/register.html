@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% set bare = true %}
+{% block title %}Create account{% endblock %}
+{% block bare %}
+<div class="auth">
+    {% include "_auth_side.html" %}
+    <main class="auth-form">
+        <div class="panel">
+            <h2>Create an account</h2>
+            {% include "_flash.html" %}
+            <form method="POST">
+                {{ csrf() }}
+                <div class="field"><label for="username">Username <span class="hint">3–30 letters, digits or underscores</span></label>
+                    <input id="username" name="username" autocomplete="username" pattern="[A-Za-z0-9_]{3,30}" required autofocus></div>
+                <div class="field"><label for="password">Password <span class="hint">At least 8 characters</span></label>
+                    <input id="password" type="password" name="password" autocomplete="new-password" minlength="8" required></div>
+                <button class="btn block" type="submit">Create account</button>
+            </form>
+            <p class="small muted" style="margin-top:1rem">Already registered? <a href="{{ url_for('login') }}">Sign in</a></p>
+        </div>
+    </main>
+</div>
+{% endblock %}

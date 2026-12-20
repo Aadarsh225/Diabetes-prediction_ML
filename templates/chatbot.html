@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Ask the assistant{% endblock %}
+{% block content %}
+<header class="page-head row" style="justify-content:space-between">
+    <div><h1>Ask the assistant</h1>
+        <p style="margin:0">Questions about diet, exercise, blood sugar or your latest result. The assistant can see your most recent test.</p></div>
+    {% if messages %}
+    <form method="POST" action="{{ url_for('clear_chat') }}" onsubmit="return confirm('Clear this conversation?')">{{ csrf() }}
+        <button class="btn ghost sm" type="submit">Clear conversation</button></form>
+    {% endif %}
+</header>
+<section class="panel chat">
+    <div class="chat-log" id="log" aria-live="polite">
+        {% for m in messages %}
+        <div class="bubble {{ m.role }}"><span class="sr-only">{{ 'You' if m.role == 'user' else 'Assistant' }}:</span>{{ m.text }}</div>
+        {% else %}
+        <div class="empty" style="margin:auto">
+            <p style="margin:0 auto">Try one of these:</p>
+            <div class="suggest">
+                {% for q in ['What does my result mean?', 'Which breakfasts keep blood sugar steady?', 'How much exercise should I do each week?'] %}
+                <button class="btn ghost sm" type="button" onclick="document.getElementById('message').value=this.textContent;document.getElementById('message').focus()">{{ q }}</button>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    <form class="chat-form" method="POST" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Sending…'">
+        {{ csrf() }}
+        <label for="message" class="sr-only">Your question</label>
+        <input id="message" name="message" maxlength="1000" placeholder="Type your question" autocomplete="off" required autofocus>
+        <button class="btn" type="submit">Send</button>
+    </form>
+</section>
+<p class="disclaimer">The assistant gives general information, not medical advice. For urgent symptoms, contact a doctor.</p>
+<script>const l = document.getElementById('log'); l.scrollTop = l.scrollHeight;</script>
+{% endblock %}

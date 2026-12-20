@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Activity log{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Activity log</h1>
+    <p>Sign-ins, failed sign-ins, predictions and admin actions, newest first. Health values are never written to the log.</p></header>
+<section class="panel table-wrap">
+    {% if entries %}
+    <table>
+        <tr><th>When</th><th>Level</th><th>Event</th></tr>
+        {% for e in entries %}
+        <tr><td class="nowrap">{{ e.when }}</td>
+            <td><span class="tag {{ 'high' if e.level == 'ERROR' else ('mid' if e.level == 'WARNING' else 'neutral') }}">{{ e.level|capitalize }}</span></td>
+            <td><code style="font-size:.85rem">{{ e.message }}</code></td></tr>
+        {% endfor %}
+    </table>
+    {% else %}
+    <div class="empty"><h2>Nothing logged yet</h2><p style="margin:0 auto">Events appear here as people use GlucoSense.</p></div>
+    {% endif %}
+</section>
+{% endblock %}

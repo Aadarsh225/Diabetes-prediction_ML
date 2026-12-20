@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ code }}{% endblock %}
+{% macro body() %}
+<div class="panel empty">
+    <h1>{{ heading }}</h1>
+    <p style="margin:0 auto 1rem">{{ message }}</p>
+    <a class="btn" href="{{ url_for('home') }}">Go to home page</a>
+</div>
+{% endmacro %}
+{% block content %}{{ body() }}{% endblock %}
+{% block bare %}<main class="main" style="margin:auto">{{ body() }}</main>{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Prescriptions{% endblock %}
+{% block content %}
+<header class="page-head">
+    <h1>Prescriptions</h1>
+    <p>Keep photos or PDFs of your prescriptions with notes from each visit. Only you can see them.</p>
+</header>
+<div class="grid split">
+    <section class="panel">
+        {% for p in prescriptions %}
+        {% set url = url_for('prescription_file', pid=p.id) %}
+        <article class="rx">
+            {% if p.file_path.lower().endswith('.pdf') %}
+                <a class="thumb" href="{{ url }}" target="_blank" rel="noopener">PDF</a>
+            {% else %}
+                <a href="{{ url }}" target="_blank" rel="noopener"><img class="thumb" src="{{ url }}" alt="Prescription from visit on {{ p.visit_date }}"></a>
+            {% endif %}
+            <div>
+                <h3>Visit on {{ p.visit_date }}</h3>
+                <p>{{ p.doctor_note }}</p>
+                <p class="small muted">Uploaded {{ p.uploaded_at }} · <a href="{{ url }}" target="_blank" rel="noopener">Open file</a></p>
+            </div>
+        </article>
+        {% else %}
+        <div class="empty"><h2>No prescriptions yet</h2><p style="margin:0 auto">Upload your first one with the form.</p></div>
+        {% endfor %}
+    </section>
+    <form class="panel" method="POST" action="{{ url_for('upload_prescription') }}" enctype="multipart/form-data">
+        {{ csrf() }}
+        <h2>Upload a prescription</h2>
+        <div class="field"><label for="visit_date">Visit date</label><input id="visit_date" type="date" name="visit_date" required></div>
+        <div class="field"><label for="doctor_note">Doctor's notes</label><textarea id="doctor_note" name="doctor_note" maxlength="2000" required></textarea></div>
+        <div class="field"><label for="prescription">File <span class="hint">PNG, JPG or PDF, up to 5 MB</span></label>
+            <input id="prescription" type="file" name="prescription" accept=".png,.jpg,.jpeg,.pdf" required></div>
+        <button class="btn block" type="submit">Upload prescription</button>
+    </form>
+</div>
+{% endblock %}

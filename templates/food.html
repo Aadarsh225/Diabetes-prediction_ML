@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Diet plan{% endblock %}
+{% block content %}
+{% macro food_table(items, highlight) %}
+<div class="table-wrap"><table>
+    <tr><th>Food</th><th>Serving</th><th class="num">Net carbs</th><th class="num">Fibre</th><th class="num">Protein</th><th class="num">Sat. fat</th></tr>
+    {% for f in items %}
+    <tr><td>{{ f.Food }} <span class="small muted">{{ f.Category.split(',')[0] }}</span></td><td>{{ f.Measure }}</td>
+        {% for col in ['NetCarbs_100g', 'Fiber_100g', 'Protein_100g', 'Sat.Fat_100g'] %}
+        <td class="num" {% if col == highlight %}style="font-weight:700"{% endif %}>{{ f[col] }} g</td>
+        {% endfor %}</tr>
+    {% endfor %}
+</table></div>
+{% endmacro %}
+<header class="page-head">
+    <h1>Your diet plan</h1>
+    <p>{% if diabetic %}Your latest result was <span class="tag high">Diabetic</span>, so this plan favours foods low in net carbs and high in fibre and protein, which raise blood sugar slowly.
+       {% elif has_test %}Your latest result was <span class="tag low">Non-diabetic</span>, so this is a balanced plan that limits saturated fat.
+       {% else %}You haven't taken a test yet, so this is the general plan. <a href="{{ url_for('index') }}">Take a test</a> for one matched to your result.{% endif %}</p>
+</header>
+{% if foods %}
+<section class="panel"><h2>Eat more of these</h2>{{ food_table(foods, 'Fiber_100g') }}</section>
+<section class="panel"><h2>Limit these</h2>{{ food_table(avoid, 'NetCarbs_100g' if diabetic else 'Sat.Fat_100g') }}</section>
+{% else %}
+<div class="panel empty"><h2>No food data</h2><p style="margin:0 auto">Add data/food.csv to see recommendations.</p></div>
+{% endif %}
+<p class="disclaimer">Amounts are per 100 g, calculated from the food table in data/food.csv. Net carbs = carbohydrate minus fibre.
+    General guidance only: a dietitian can tailor a plan to you.</p>
+{% endblock %}
