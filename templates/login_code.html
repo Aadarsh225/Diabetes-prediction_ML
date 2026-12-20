@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% set bare = true %}
+{% block title %}Enter your code{% endblock %}
+{% block bare %}
+<div class="auth">
+    {% include "_auth_side.html" %}
+    <main class="auth-form">
+        <div class="panel">
+            <h2>Enter your code</h2>
+            {% include "_flash.html" %}
+            <p class="small muted">Open your authenticator app and enter the 6-digit code shown for GlucoSense.</p>
+            <form method="POST">
+                {{ csrf() }}
+                <div class="field"><label for="code">6-digit code</label>
+                    <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus></div>
+                <button class="btn block" type="submit">Continue</button>
+            </form>
+            <p class="small muted" style="margin-top:1rem">Lost your phone? Ask the GlucoSense admin to reset your password.
+                <a href="{{ url_for('login') }}">Back to sign in</a></p>
+        </div>
+    </main>
+</div>
+{% endblock %}

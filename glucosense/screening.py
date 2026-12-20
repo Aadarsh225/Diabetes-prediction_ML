@@ -71,6 +71,8 @@ def dashboard():
         notes = conn.execute("SELECT n.text, n.created_at, n.from_patient, u.username AS doctor FROM doctor_notes n "
                              "JOIN users u ON u.id=n.doctor_id WHERE n.patient_id=? ORDER BY n.id DESC LIMIT 8",
                              (session['user_id'],)).fetchall()
+        conn.execute("UPDATE doctor_notes SET read_at=? WHERE patient_id=? AND from_patient=0 AND read_at IS NULL",
+                     (datetime.now().strftime("%Y-%m-%d %H:%M"), session['user_id']))
     insights = week_insights(session['user_id'], records[0]["date"] if records else None)
     return render_template("dashboard.html", history=records, chart=chart, notes=notes, doctors=doctors, insights=insights)
 

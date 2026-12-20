@@ -251,3 +251,10 @@ input[type=range] { padding: 0; border: 0; accent-color: var(--teal); }
 .insights li { margin-bottom: .35rem; max-width: 70ch; }
 .goal-bar { height: 8px; border-radius: 4px; background: var(--line); margin-top: .5rem; overflow: hidden; max-width: 14rem; }
 .goal-bar i { display: block; height: 100%; background: var(--teal); }
+.setup-steps { padding-left: 1.2rem; margin: 0 0 1rem; }
+.setup-steps li { margin-bottom: 1.1rem; max-width: 65ch; }
+.secret { font-size: 1.15rem; font-weight: 700; letter-spacing: .06em; background: var(--teal-tint); padding: .6rem .8rem; border-radius: 8px; margin: .6rem 0 .3rem; word-break: break-all; }
+.badge { display: inline-block; min-width: 1.3rem; padding: 0 .4rem; border-radius: 999px; background: var(--red); color: #fff; font-size: .75rem; font-weight: 700; text-align: center; line-height: 1.3rem; margin-left: .3rem; }
+.filters { gap: .6rem 1rem; padding: .8rem 1.4rem; }
+.filters select { width: auto; }
+.filters label { font-weight: 700; }

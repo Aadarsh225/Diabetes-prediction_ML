@@ -3,4 +3,4 @@
 Importing the package builds the Flask app and registers every route module.
 """
 from .core import app  # noqa: F401
-from . import admin, assistant, auth, care, doctor, lifestyle, screening  # noqa: F401,E402  (registers routes)
+from . import admin, assistant, auth, care, doctor, lifestyle, screening, twofactor  # noqa: F401,E402  (registers routes)

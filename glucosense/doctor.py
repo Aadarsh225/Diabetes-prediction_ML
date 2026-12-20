@@ -99,6 +99,8 @@ def doctor_patient(pid):
         labs = conn.execute("SELECT * FROM lab_results WHERE user_id=? ORDER BY taken_on DESC LIMIT 5", (pid,)).fetchall()
         notes = conn.execute("SELECT * FROM doctor_notes WHERE patient_id=? AND doctor_id=? ORDER BY id DESC LIMIT 30",
                              (pid, session["user_id"])).fetchall()
+        conn.execute("UPDATE doctor_notes SET read_at=? WHERE patient_id=? AND doctor_id=? AND from_patient=1 AND read_at IS NULL",
+                     (datetime.now().strftime("%Y-%m-%d %H:%M"), pid, session["user_id"]))
     recent = [r for r in logs if r["taken_at"] >= since]
     chart = {"labels": [r["date"] for r in reversed(history)],
              "glucose": [r["glucose"] for r in reversed(history)],

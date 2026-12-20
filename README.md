@@ -28,6 +28,8 @@ reminders, prescriptions, an AI assistant).
 | **Password reset** | The admin can give a locked-out user a one-time temporary password, which must be replaced at the next sign-in. The temporary password is shown once and never logged. |
 | **Weight & activity** | Log weight and exercise. Shows progress towards 150 active minutes a week and a weight trend chart, and both feed the dashboard's "This week" summary. |
 | **Safety guidance** | Saving a reading under 70 mg/dL shows the 15-15 rule for treating a low; a reading of 300 or more shows when to contact a doctor. |
+| **Message badges** | The menu shows how many doctor messages are unread, for patients and for doctors. Opening the conversation clears it. |
+| **Glucose filters** | Show the last 7, 30 or 90 days or all time, and one time of day (fasting, after meals, bedtime); stats and chart follow the filter. |
 | **Privacy controls** | Download all your data as JSON, or delete your account and everything in it. |
 | **Faster test entry** | The form is pre-filled from your last test, and a built-in calculator works out BMI from height and weight. |
 | **Installable app** | A web app manifest and service worker let users add GlucoSense to a phone's home screen. Static files are cached; personal pages never are, and an offline page shows when there is no connection. |
@@ -38,6 +40,7 @@ reminders, prescriptions, an AI assistant).
 - Passwords are hashed and must be at least 8 characters and not a common password. An account that signs in with a weak password (including the default admin) has to change it before it can use the app.
 - Roles (patient, doctor, admin) are re-checked on every request, so a role change or deletion takes effect immediately.
 - The assistant is limited to 20 questions per user per hour.
+- Optional two-step sign-in with any authenticator app (TOTP, RFC 6238, standard library only). Wrong codes count towards the lockout. An admin password reset also turns it off, for users who lose their phone.
 - After 5 failed sign-ins, the account is locked for 15 minutes.
 - Users are signed out after 30 minutes without activity (`IDLE_MINUTES`). Background reminder checks don't count as activity.
 - Every form carries a CSRF token, and every action that changes data uses POST.

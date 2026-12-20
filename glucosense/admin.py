@@ -81,11 +81,12 @@ def admin_reset_password(user_id):
         user = conn.execute("SELECT username, role FROM users WHERE id=?", (user_id,)).fetchone()
         if not user or user["role"] == "admin":
             abort(404)
-        conn.execute("UPDATE users SET password=?, must_change=1 WHERE id=?", (generate_password_hash(temp), user_id))
+        conn.execute("UPDATE users SET password=?, must_change=1, totp_secret=NULL WHERE id=?",
+                     (generate_password_hash(temp), user_id))
     FAILED_LOGINS.pop(user["username"].lower(), None)
     app.logger.info("admin %s reset the password of user %s", session["user_id"], user_id)  # never log the password
     flash(f"Temporary password for {user['username']}: {temp}  Give it to them privately. "
-          "They will have to choose a new one when they sign in. It won't be shown again.", "success")
+          "They will have to choose a new one when they sign in, and two-step sign-in is turned off. It won't be shown again.", "success")
     return redirect(url_for('admin_dashboard'))
 
 

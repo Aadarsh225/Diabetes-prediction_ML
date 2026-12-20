@@ -6,9 +6,21 @@
     <p>Record finger-prick or meter readings between check-ups. The target range for most people with diabetes is 70–180 mg/dL.</p>
 </header>
 
+<form class="panel row filters" method="GET" aria-label="Filter readings">
+    <label for="f-days">Show</label>
+    <select id="f-days" name="days" onchange="this.form.submit()">
+        {% for d, label in ((7, 'Last 7 days'), (30, 'Last 30 days'), (90, 'Last 90 days'), (0, 'All time')) %}
+        <option value="{{ d }}" {{ 'selected' if d == days }}>{{ label }}</option>{% endfor %}</select>
+    <label for="f-context">Taken</label>
+    <select id="f-context" name="context" onchange="this.form.submit()">
+        <option value="">Any time of day</option>
+        {% for c in contexts %}<option {{ 'selected' if c == context }}>{{ c }}</option>{% endfor %}</select>
+    <noscript><button class="btn ghost sm" type="submit">Apply</button></noscript>
+</form>
+
 {% if stats %}
-<section class="panel grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))" aria-label="Last 30 days">
-    <div class="stat"><b>{{ stats.mean }}</b><span>average mg/dL, last 30 days</span></div>
+<section class="panel grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))" aria-label="Summary, {{ period }}">
+    <div class="stat"><b>{{ stats.mean }}</b><span>average mg/dL, {{ period }}</span></div>
     <div class="stat"><b>{{ stats.in_range }}%</b><span>of readings in 70–180 range</span></div>
     <div class="stat"><b>{{ stats.gmi }}%</b><span>estimated HbA1c (GMI)</span></div>
     <div class="stat"><b style="{{ 'color:var(--red)' if stats.lows }}">{{ stats.lows }}</b><span>low readings (under 70)</span></div>
@@ -19,8 +31,8 @@
     <div>
         {% if chart|length > 1 %}
         <section class="panel">
-            <h2>Last 30 days</h2>
-            <canvas id="gchart" height="130" role="img" aria-label="Glucose readings over the last 30 days with the 70 to 180 target band"></canvas>
+            <h2>Readings, {{ period }}</h2>
+            <canvas id="gchart" height="130" role="img" aria-label="Glucose readings, {{ period }}, with the 70 to 180 target band"></canvas>
         </section>
         <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
         <script src="{{ url_for('static', filename='vendor/chartjs-adapter-date-fns.bundle.min.js') }}"></script>
@@ -53,7 +65,7 @@
         {% endif %}
 
         <section class="panel table-wrap">
-            <div class="row" style="justify-content:space-between"><h2>All readings</h2>
+            <div class="row" style="justify-content:space-between"><h2>Readings ({{ rows|length }})</h2>
                 {% if rows %}<a class="btn ghost sm" href="{{ url_for('export_glucose') }}">Download CSV</a>{% endif %}</div>
             {% if rows %}
             <table>
@@ -76,7 +88,8 @@
             <p class="small muted" style="margin-top:.8rem">Colours follow ADA ranges. Fasting: under 100 normal, 100–125 above normal, 126 and over high.
                 Other times: under 140 normal, 140–199 above normal, 200 and over high. Under 70 is low at any time.</p>
             {% else %}
-            <div class="empty"><h2>No readings yet</h2><p style="margin:0 auto">Add your first reading with the form.</p></div>
+            {% if days != 30 or context %}<div class="empty"><h2>No readings match</h2><p style="margin:0 auto">Nothing for {{ period }}. <a href="{{ url_for('glucose', days=0) }}">Show all readings</a></p></div>
+            {% else %}<div class="empty"><h2>No readings yet</h2><p style="margin:0 auto">Add your first reading with the form.</p></div>{% endif %}
             {% endif %}
         </section>
     </div>

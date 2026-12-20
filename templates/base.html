@@ -21,15 +21,15 @@
     <aside class="sidebar">
         <a class="brand" href="{{ url_for('home') }}">{% include "_logo.html" %} GlucoSense</a>
         <nav class="nav" aria-label="Main">
-            {% macro item(endpoint, label, ep=request.endpoint) %}<a href="{{ url_for(endpoint) }}" {% if ep == endpoint %}aria-current="page"{% endif %}>{{ label }}</a>{% endmacro %}
+            {% macro item(endpoint, label, badge=0, ep=request.endpoint) %}<a href="{{ url_for(endpoint) }}" {% if ep == endpoint %}aria-current="page"{% endif %}>{{ label }}{% if badge %} <span class="badge">{{ badge }}<span class="sr-only"> unread message{{ 's' if badge > 1 }}</span></span>{% endif %}</a>{% endmacro %}
             {% if session.role == 'admin' %}
                 {{ item('admin_dashboard', 'Overview') }}
                 {{ item('admin_activity', 'Activity log') }}
             {% elif session.role == 'doctor' %}
-                {{ item('doctor_home', 'My patients') }}
+                {{ item('doctor_home', 'My patients', unread) }}
             {% else %}
                 {{ item('index', 'New test') }}
-                {{ item('dashboard', 'My results') }}
+                {{ item('dashboard', 'My results', unread) }}
                 {{ item('glucose', 'Glucose log') }}
                 {{ item('lifestyle', 'Weight & activity') }}
                 {{ item('food', 'Diet plan') }}

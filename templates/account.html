@@ -27,6 +27,21 @@
         {% endif %}
 
         <section class="panel">
+            <h2>Two-step sign-in</h2>
+            {% if two_factor %}
+            <p><span class="tag low">On</span> Signing in needs your password and a code from your authenticator app.</p>
+            <form method="POST" action="{{ url_for('disable_2fa') }}">{{ csrf() }}
+                <div class="field"><label for="tf-pw">Enter your password to turn it off</label>
+                    <input id="tf-pw" type="password" name="password" autocomplete="current-password" required></div>
+                <button class="btn danger" type="submit">Turn off two-step sign-in</button></form>
+            {% else %}
+            <p class="small muted">Protect your health records even if someone learns your password. You'll need an authenticator app
+                such as Google Authenticator or Microsoft Authenticator on your phone.</p>
+            <form method="POST" action="{{ url_for('start_2fa') }}">{{ csrf() }}<button class="btn ghost" type="submit">Set up two-step sign-in</button></form>
+            {% endif %}
+        </section>
+
+        <section class="panel">
             <h2>Your data</h2>
             <p class="small muted">Download everything GlucoSense stores about you: tests, glucose readings, reminders, notes and chats, as one JSON file.</p>
             <a class="btn ghost" href="{{ url_for('export_data') }}">Download my data</a>

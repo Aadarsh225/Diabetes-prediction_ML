@@ -314,16 +314,23 @@ def glucose():
                   "or you feel sick, are vomiting or breathing fast, contact your doctor or emergency services.", "danger")
         return redirect(url_for("glucose"))
 
-    since = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d %H:%M")
+    days = request.args.get("days", 30, type=int)
+    days = days if days in (7, 30, 90, 0) else 30  # 0 = all time
+    context = request.args.get("context", "")
+    context = context if context in GLUCOSE_CONTEXTS else ""
+    since = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d %H:%M") if days else ""
     with get_db() as conn:
-        rows = conn.execute("SELECT * FROM glucose_logs WHERE user_id=? ORDER BY taken_at DESC", (uid,)).fetchall()
-    recent = [r for r in rows if r["taken_at"] >= since]
+        rows = conn.execute("SELECT * FROM glucose_logs WHERE user_id=? AND taken_at>=? AND (?='' OR context=?) "
+                            "ORDER BY taken_at DESC", (uid, since, context, context)).fetchall()
+    recent = rows
     chart = [{"x": r["taken_at"], "y": r["value"], "context": r["context"]} for r in reversed(recent)]
     with get_db() as conn:
         labs = conn.execute("SELECT * FROM lab_results WHERE user_id=? ORDER BY taken_on DESC", (uid,)).fetchall()
     return render_template("glucose.html", rows=rows, stats=glucose_stats(recent), chart=chart, labs=labs,
                            hba1c_flag=hba1c_flag, today=datetime.now().strftime("%Y-%m-%d"),
-                           contexts=GLUCOSE_CONTEXTS, flag=glucose_flag, now=datetime.now().strftime("%Y-%m-%dT%H:%M"))
+                           contexts=GLUCOSE_CONTEXTS, flag=glucose_flag, now=datetime.now().strftime("%Y-%m-%dT%H:%M"),
+                           days=days, context=context,
+                           period=(f"last {days} days" if days else "all time") + (f", {context.lower()}" if context else ""))
 
 
 @app.route('/glucose/export.csv')

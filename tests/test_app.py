@@ -1,4 +1,5 @@
 """Run from the project root:  python -m unittest discover tests"""
+import base64
 import io
 import os
 import shutil
@@ -607,6 +608,69 @@ class AppTest(unittest.TestCase):
         self.assertEqual(p.get("/api/reminders/due").status_code, 302)  # polling doesn't keep it alive
         r = p.get("/dashboard", follow_redirects=True)
         self.assertIn(b"Sign in", r.data)
+
+    def test_totp_matches_rfc6238_vector(self):
+        from glucosense.twofactor import totp
+        secret = base64.b32encode(b"12345678901234567890").decode()  # RFC 6238 test key (SHA-1)
+        self.assertEqual(totp(secret, 59), "287082")
+        self.assertEqual(totp(secret, 1111111109), "081804")
+
+    def test_two_step_sign_in(self):
+        from glucosense.twofactor import totp
+        p = self.new_user()
+        with p.session_transaction() as s:
+            name = s["username"]
+        p.post("/account/2fa/start")
+        with p.session_transaction() as s:
+            secret = s["totp_pending"]
+        self.assertIn(b"didn&#39;t match", p.post("/account/2fa", data={"code": "000000"}, follow_redirects=True).data)
+        p.post("/account/2fa", data={"code": totp(secret)})
+        self.assertIn(b"Turn off two-step sign-in", p.get("/account").data)
+
+        c = appmod.app.test_client()
+        r = c.post("/login", data={"username": name, "password": "password123"})
+        self.assertIn("/login/code", r.headers["Location"])
+        self.assertEqual(c.get("/dashboard").status_code, 302)  # password alone isn't enough
+        c.post("/login/code", data={"code": "123456" if totp(secret) != "123456" else "654321"})
+        self.assertEqual(c.get("/dashboard").status_code, 302)
+        self.assertIn("/index", c.post("/login/code", data={"code": totp(secret)}).headers["Location"])
+        self.assertEqual(c.get("/dashboard").status_code, 200)
+
+        p.post("/account/2fa/disable", data={"password": "wrong-password"})
+        self.assertIn(b"Turn off two-step sign-in", p.get("/account").data)
+        p.post("/account/2fa/disable", data={"password": "password123"})
+        self.assertIn("/index", appmod.app.test_client().post("/login", data={"username": name, "password": "password123"})
+                      .headers["Location"])
+
+    def test_unread_message_badges(self):
+        doc, doc_id, doc_name = self.make_doctor()
+        p = self.new_user()
+        with p.session_transaction() as s:
+            pid = s["user_id"]
+        p.post("/care/share", data={"doctor": doc_name})
+        p.post("/care/message", data={"doctor": doc_id, "text": "Question about my dose"})
+        self.assertIn(b'class="badge">1', doc.get("/doctor").data)
+        doc.get(f"/doctor/patient/{pid}")  # reading it clears the badge
+        self.assertNotIn(b'class="badge"', doc.get("/doctor").data)
+        doc.post(f"/doctor/patient/{pid}", data={"text": "Take it with food."})
+        self.assertIn(b'class="badge">1', p.get("/glucose").data)
+        p.get("/dashboard")
+        self.assertNotIn(b'class="badge"', p.get("/glucose").data)
+
+    def test_glucose_filters(self):
+        p = self.new_user()
+        for days, v, ctx in ((2, 101, "Fasting"), (3, 199, "Bedtime"), (60, 222, "Fasting")):
+            p.post("/glucose", data={"value": v, "context": ctx,
+                                     "taken_at": (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M")})
+        page = p.get("/glucose").data
+        self.assertIn(b"199", page)
+        self.assertNotIn(b"222", page)  # default is the last 30 days
+        self.assertIn(b"222", p.get("/glucose?days=90").data)
+        page = p.get("/glucose?days=0&context=Fasting").data
+        self.assertIn(b"222", page)
+        self.assertNotIn(b">199<", page)
+        self.assertIn(b"No readings match", p.get("/glucose?days=7&context=Random").data)
+        self.assertEqual(p.get("/glucose?days=12345&context=<x>").status_code, 200)  # bad values fall back
 
     def test_glucose_csv_export_permissions(self):
         doc, _, doc_name = self.make_doctor()

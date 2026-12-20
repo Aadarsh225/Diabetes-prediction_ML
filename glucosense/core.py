@@ -172,6 +172,10 @@ def init_db():
             conn.execute("ALTER TABLE care_team ADD COLUMN next_visit TEXT")
         if "must_change" not in [r["name"] for r in conn.execute("PRAGMA table_info(users)")]:
             conn.execute("ALTER TABLE users ADD COLUMN must_change INTEGER DEFAULT 0")
+        if "totp_secret" not in [r["name"] for r in conn.execute("PRAGMA table_info(users)")]:
+            conn.execute("ALTER TABLE users ADD COLUMN totp_secret TEXT")
+        if "read_at" not in [r["name"] for r in conn.execute("PRAGMA table_info(doctor_notes)")]:
+            conn.execute("ALTER TABLE doctor_notes ADD COLUMN read_at TEXT")
 
         # Old versions saved uploads under /static, where anyone could open them: move them to the private folder.
         for row in conn.execute("SELECT id, file_path FROM prescriptions WHERE file_path LIKE 'static%'").fetchall():
@@ -290,4 +294,15 @@ def login_locked(username):
 @app.context_processor
 def inject_risk():
     from .ml import MODEL_VERSION, THRESHOLD, risk_level  # late import: ml imports from core
-    return {"threshold": THRESHOLD, "risk_level": risk_level, "model_version": MODEL_VERSION}
+    return {"threshold": THRESHOLD, "risk_level": risk_level, "model_version": MODEL_VERSION, "unread": unread_messages()}
+
+
+def unread_messages():
+    """Messages waiting for the signed-in patient or doctor, for the menu badge."""
+    role = session.get("role")
+    if role not in ("user", "doctor"):
+        return 0
+    with get_db() as conn:
+        return conn.execute("SELECT COUNT(*) FROM doctor_notes WHERE read_at IS NULL AND "
+                            + ("patient_id=? AND from_patient=0" if role == "user" else "doctor_id=? AND from_patient=1"),
+                            (session["user_id"],)).fetchone()[0]

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Set up two-step sign-in{% endblock %}
+{% block content %}
+<header class="page-head">
+    <p class="small" style="margin:0"><a href="{{ url_for('account') }}">Account</a></p>
+    <h1>Set up two-step sign-in</h1>
+</header>
+<section class="panel" style="max-width:40rem">
+    <ol class="setup-steps">
+        <li>Open your authenticator app and choose to add an account. Pick the option to enter a setup key.</li>
+        <li>Enter this key, with the account name <b>GlucoSense</b>. Choose "time based" if asked.
+            <p class="secret" aria-label="Setup key">{{ secret }}</p>
+            <p class="small muted">On this phone? <a href="{{ uri }}">Open in your authenticator app</a>.</p></li>
+        <li>Type the 6-digit code the app now shows.
+            <form method="POST" class="row" style="margin-top:.5rem">
+                {{ csrf() }}
+                <label class="sr-only" for="code">6-digit code</label>
+                <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required style="max-width:10rem">
+                <button class="btn" type="submit">Turn on</button>
+            </form></li>
+    </ol>
+    <p class="small muted">Keep this key private. Anyone who has it can generate your codes.</p>
+</section>
+{% endblock %}

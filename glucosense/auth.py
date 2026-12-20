@@ -64,6 +64,17 @@ def register():
     return render_template("register.html")
 
 
+def finish_login(user, weak_password):
+    FAILED_LOGINS.pop(user["username"].lower(), None)
+    app.logger.info("login ok user=%s", user["id"])
+    session.clear()
+    session.update(user_id=user["id"], username=user["username"], role=user["role"])
+    if user["must_change"] or weak_password:
+        session["must_change_password"] = True
+        return redirect(url_for("account"))
+    return redirect(url_for(HOME_FOR_ROLE.get(user["role"], "index")))
+
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if "user_id" in session:
@@ -78,14 +89,12 @@ def login():
 
         password = request.form.get('password', '')
         if user and check_password_hash(user["password"], password):
-            FAILED_LOGINS.pop(username.lower(), None)
-            app.logger.info("login ok user=%s", user["id"])
-            session.clear()
-            session.update(user_id=user["id"], username=user["username"], role=user["role"])
-            if user["must_change"] or len(password) < 8 or password.lower() in WEAK_PASSWORDS:
-                session["must_change_password"] = True
-                return redirect(url_for("account"))
-            return redirect(url_for(HOME_FOR_ROLE.get(user["role"], "index")))
+            weak = len(password) < 8 or password.lower() in WEAK_PASSWORDS
+            if user["totp_secret"]:
+                session.clear()
+                session["pending_2fa"] = {"uid": user["id"], "weak": weak, "at": time.time()}
+                return redirect(url_for("login_code"))
+            return finish_login(user, weak)
 
         FAILED_LOGINS[username.lower()].append(time.time())
         app.logger.warning("login failed username=%r ip=%s", username[:30], request.remote_addr)
@@ -124,7 +133,8 @@ def account():
     with get_db() as conn:
         doctors = conn.execute("SELECT u.id, u.username, c.created_at FROM care_team c JOIN users u ON u.id=c.doctor_id "
                                "WHERE c.patient_id=? ORDER BY u.username", (session["user_id"],)).fetchall()
-    return render_template("account.html", doctors=doctors)
+        two_factor = conn.execute("SELECT totp_secret FROM users WHERE id=?", (session["user_id"],)).fetchone()["totp_secret"]
+    return render_template("account.html", doctors=doctors, two_factor=bool(two_factor))
 
 
 @app.route('/care/share', methods=['POST'])
