@@ -147,7 +147,7 @@ class AppTest(unittest.TestCase):
         c = self.new_user()
         for _ in range(2):
             c.post("/index", data=AT_RISK)
-        for url in ("/dashboard", "/food", "/model", "/chatbot", "/show_reminder", "/view_prescriptions", "/index"):
+        for url in ("/dashboard", "/food", "/model", "/chatbot", "/show_reminder", "/view_prescriptions", "/index", "/lifestyle"):
             self.assertEqual(c.get(url).status_code, 200, url)
         self.assertIn(b"low in net carbs", c.get("/food").data)
         r = c.post("/chatbot", data={"message": "hi"}, follow_redirects=True)
@@ -562,6 +562,51 @@ class AppTest(unittest.TestCase):
         self.assertEqual(p.get("/visit-summary").mimetype, "application/pdf")
         p.post(f"/lab/{lid}/delete")
         self.assertNotIn(b"6.8%", p.get("/glucose").data)
+
+    def test_lifestyle_log_and_insights(self):
+        p = self.new_user()
+        with p.session_transaction() as s:
+            uid = s["user_id"]
+        today = datetime.now()
+        day = lambda n: (today - timedelta(days=n)).strftime("%Y-%m-%d")  # noqa: E731
+        self.assertIn(b"Check the values", p.post("/lifestyle", data={"type": "weight", "kg": "999", "taken_on": day(0)},
+                                                  follow_redirects=True).data)
+        p.post("/lifestyle", data={"type": "weight", "kg": "82.5", "taken_on": day(20)})
+        p.post("/lifestyle", data={"type": "weight", "kg": "81", "taken_on": day(1)})
+        for n, m in ((1, 40), (3, 30)):
+            p.post("/lifestyle", data={"type": "activity", "kind": "Walking", "minutes": m, "taken_on": day(n)})
+        p.post("/lifestyle", data={"type": "activity", "kind": "Walking", "minutes": 60, "taken_on": day(10)})  # not this week
+        page = p.get("/lifestyle").data
+        self.assertIn(b"70 min", page)
+        self.assertIn(b"-1.5 kg", page)
+        notes = " ".join(care.week_insights(uid, None, today))
+        self.assertIn("active for 70 minutes, 80 short", notes)
+        self.assertIn("down 1.5 kg", notes)
+        with appmod.get_db() as conn:
+            wid = conn.execute("SELECT id FROM weight_logs WHERE user_id=? ORDER BY id DESC", (uid,)).fetchone()["id"]
+        self.new_user().post(f"/lifestyle/weight/{wid}/delete")  # not theirs
+        p.post(f"/lifestyle/weight/{wid}/delete")
+        self.assertNotIn(b"-1.5 kg", p.get("/lifestyle").data)
+
+    def test_low_and_very_high_readings_give_guidance(self):
+        p = self.new_user()
+        now = datetime.now().strftime("%Y-%m-%dT%H:%M")
+        r = p.post("/glucose", data={"value": 50, "context": "Random", "taken_at": now}, follow_redirects=True)
+        self.assertIn(b"serious low", r.data)
+        self.assertIn(b"15 g of fast-acting sugar", r.data)
+        r = p.post("/glucose", data={"value": 320, "context": "Random", "taken_at": now}, follow_redirects=True)
+        self.assertIn(b"Very high reading", r.data)
+        r = p.post("/glucose", data={"value": 110, "context": "Random", "taken_at": now}, follow_redirects=True)
+        self.assertNotIn(b"Very high reading", r.data)
+
+    def test_idle_sign_out(self):
+        p = self.new_user()
+        self.assertEqual(p.get("/dashboard").status_code, 200)
+        with p.session_transaction() as s:
+            s["seen"] -= 31 * 60
+        self.assertEqual(p.get("/api/reminders/due").status_code, 302)  # polling doesn't keep it alive
+        r = p.get("/dashboard", follow_redirects=True)
+        self.assertIn(b"Sign in", r.data)
 
     def test_glucose_csv_export_permissions(self):
         doc, _, doc_name = self.make_doctor()

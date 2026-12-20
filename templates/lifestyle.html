@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Weight & activity{% endblock %}
+{% block content %}
+<header class="page-head">
+    <h1>Weight & activity</h1>
+    <p>Losing a little weight and moving more are the two changes that most lower type-2 diabetes risk.</p>
+</header>
+
+<section class="panel grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))" aria-label="Summary">
+    <div class="stat"><b>{{ week }} min</b><span>active in the last 7 days, goal {{ goal }}</span>
+        <div class="goal-bar" role="img" aria-label="{{ [100, (100 * week / goal)|round|int]|min }} percent of the weekly goal">
+            <i style="width:{{ [100, 100 * week / goal]|min }}%"></i></div></div>
+    <div class="stat"><b>{{ (weights[0].kg ~ ' kg') if weights else '–' }}</b><span>latest weight{{ ' (' ~ weights[0].taken_on ~ ')' if weights }}</span></div>
+    {% if weights|length > 1 %}
+    {% set change = (weights[0].kg - weights[-1].kg)|round(1) %}
+    <div class="stat"><b style="color:{{ 'var(--green)' if change < 0 else ('var(--amber)' if change > 0 else 'inherit') }}">{{ '%+.1f'|format(change) }} kg</b>
+        <span>since {{ weights[-1].taken_on }}</span></div>
+    {% endif %}
+</section>
+
+<div class="grid split">
+    <div>
+        {% if chart|length > 1 %}
+        <section class="panel">
+            <h2>Weight over time</h2>
+            <canvas id="wchart" height="120" role="img" aria-label="Weight over time, from {{ weights[-1].kg }} to {{ weights[0].kg }} kg"></canvas>
+        </section>
+        <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+        <script src="{{ url_for('static', filename='vendor/chartjs-adapter-date-fns.bundle.min.js') }}"></script>
+        <script>
+            Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+            const css = getComputedStyle(document.body);
+            Chart.defaults.color = css.getPropertyValue('--muted').trim(); Chart.defaults.borderColor = css.getPropertyValue('--line').trim();
+            new Chart(document.getElementById('wchart'), { type: 'line',
+                data: { datasets: [{ data: {{ chart|tojson }}, borderColor: '#0e7c7b', backgroundColor: '#0e7c7b', tension: .2, pointRadius: 3 }] },
+                options: { plugins: { legend: { display: false } },
+                           scales: { x: { type: 'time', time: { unit: 'week', tooltipFormat: 'd MMM yyyy' }, grid: { display: false } },
+                                     y: { title: { display: true, text: 'kg' } } } } });
+        </script>
+        {% endif %}
+        <section class="panel table-wrap">
+            <h2>Recent activity</h2>
+            {% if activity %}
+            <table>
+                <tr><th>Date</th><th>Activity</th><th class="num">Minutes</th><th><span class="sr-only">Delete</span></th></tr>
+                {% for a in activity %}
+                <tr><td class="nowrap">{{ a.taken_on }}</td><td>{{ a.kind }}</td><td class="num">{{ a.minutes }}</td>
+                    <td style="text-align:right"><form class="inline" method="POST" action="{{ url_for('delete_lifestyle', kind='activity', rid=a.id) }}">{{ csrf() }}
+                        <button class="btn danger sm" type="submit" aria-label="Delete {{ a.kind }} on {{ a.taken_on }}">Delete</button></form></td></tr>
+                {% endfor %}
+            </table>
+            {% else %}<div class="empty"><h2>No activity yet</h2><p style="margin:0 auto">Brisk walking counts. Aim for 30 minutes on 5 days a week.</p></div>{% endif %}
+        </section>
+        {% if weights %}
+        <section class="panel table-wrap">
+            <h2>Weight entries</h2>
+            <table>
+                {% for w in weights[:12] %}
+                <tr><td class="nowrap">{{ w.taken_on }}</td><td class="num">{{ w.kg }} kg</td>
+                    <td style="text-align:right"><form class="inline" method="POST" action="{{ url_for('delete_lifestyle', kind='weight', rid=w.id) }}">{{ csrf() }}
+                        <button class="btn danger sm" type="submit" aria-label="Delete weight from {{ w.taken_on }}">Delete</button></form></td></tr>
+                {% endfor %}
+            </table>
+        </section>
+        {% endif %}
+    </div>
+
+    <div>
+        <form class="panel" method="POST">
+            {{ csrf() }}<input type="hidden" name="type" value="activity">
+            <h2>Log activity</h2>
+            <div class="field"><label for="kind">Activity</label>
+                <select id="kind" name="kind">{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select></div>
+            <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.6rem">
+                <div class="field"><label for="minutes">Minutes</label>
+                    <input id="minutes" type="number" name="minutes" min="1" max="600" inputmode="numeric" required></div>
+                <div class="field"><label for="a_on">Date</label>
+                    <input id="a_on" type="date" name="taken_on" value="{{ today }}" max="{{ today }}" required></div>
+            </div>
+            <button class="btn block" type="submit">Save activity</button>
+        </form>
+        <form class="panel" method="POST">
+            {{ csrf() }}<input type="hidden" name="type" value="weight">
+            <h2>Log weight</h2>
+            <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.6rem">
+                <div class="field"><label for="kg">Weight</label>
+                    <div class="input-unit"><input id="kg" type="number" name="kg" min="20" max="350" step="0.1" inputmode="decimal" required><span>kg</span></div></div>
+                <div class="field"><label for="w_on">Date</label>
+                    <input id="w_on" type="date" name="taken_on" value="{{ today }}" max="{{ today }}" required></div>
+            </div>
+            <button class="btn ghost block" type="submit">Save weight</button>
+            <p class="small muted" style="margin:.6rem 0 0">Weigh yourself at the same time of day, once a week, for a fair comparison.</p>
+        </form>
+    </div>
+</div>
+{% endblock %}

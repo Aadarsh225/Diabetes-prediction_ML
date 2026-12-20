@@ -43,6 +43,7 @@ app.secret_key = load_secret_key()
 app.config.update(
     DATABASE=os.getenv("DATABASE", "users.db"),
     UPLOAD_FOLDER="uploads",  # outside /static so files are only served after an ownership check
+    IDLE_MINUTES=30,  # sign out after this long without a request
     MAX_CONTENT_LENGTH=5 * 1024 * 1024,
     SESSION_COOKIE_SAMESITE="Lax",
     CSRF_ENABLED=True,
@@ -126,6 +127,16 @@ def init_db():
                 user_id INTEGER, value REAL, context TEXT, taken_at TEXT, note TEXT,
                 FOREIGN KEY(user_id) REFERENCES users(id)
             );
+            CREATE TABLE IF NOT EXISTS weight_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER, kg REAL, taken_on TEXT,
+                FOREIGN KEY(user_id) REFERENCES users(id)
+            );
+            CREATE TABLE IF NOT EXISTS activity_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER, minutes INTEGER, kind TEXT, taken_on TEXT,
+                FOREIGN KEY(user_id) REFERENCES users(id)
+            );
             CREATE TABLE IF NOT EXISTS lab_results (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER, hba1c REAL, taken_on TEXT,
@@ -187,6 +198,13 @@ def login_required(role=None):
     def deco(view):
         @wraps(view)
         def wrapped(*args, **kwargs):
+            now = time.time()
+            if "user_id" in session and now - session.get("seen", now) > app.config["IDLE_MINUTES"] * 60:
+                session.clear()
+                flash(f"You were signed out after {app.config['IDLE_MINUTES']} minutes without activity.", "danger")
+                return redirect(url_for("login"))
+            if request.endpoint != "due_reminders":  # background polling isn't activity
+                session["seen"] = now
             if "user_id" in session:
                 # Re-read the account each request so role changes and deletions take effect immediately.
                 with get_db() as conn:

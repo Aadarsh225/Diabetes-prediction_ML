@@ -26,6 +26,8 @@ reminders, prescriptions, an AI assistant).
 | **Follow-up dates** | A doctor sets each patient's next check-up. Patients see it on their dashboard, and overdue follow-ups are flagged on the doctor's list. |
 | **Lab HbA1c** | Patients record lab HbA1c results, colour-coded by ADA ranges, next to the estimate from their meter readings. Shown to their doctor and in the visit summary. |
 | **Password reset** | The admin can give a locked-out user a one-time temporary password, which must be replaced at the next sign-in. The temporary password is shown once and never logged. |
+| **Weight & activity** | Log weight and exercise. Shows progress towards 150 active minutes a week and a weight trend chart, and both feed the dashboard's "This week" summary. |
+| **Safety guidance** | Saving a reading under 70 mg/dL shows the 15-15 rule for treating a low; a reading of 300 or more shows when to contact a doctor. |
 | **Privacy controls** | Download all your data as JSON, or delete your account and everything in it. |
 | **Faster test entry** | The form is pre-filled from your last test, and a built-in calculator works out BMI from height and weight. |
 | **Installable app** | A web app manifest and service worker let users add GlucoSense to a phone's home screen. Static files are cached; personal pages never are, and an offline page shows when there is no connection. |
@@ -37,6 +39,7 @@ reminders, prescriptions, an AI assistant).
 - Roles (patient, doctor, admin) are re-checked on every request, so a role change or deletion takes effect immediately.
 - The assistant is limited to 20 questions per user per hour.
 - After 5 failed sign-ins, the account is locked for 15 minutes.
+- Users are signed out after 30 minutes without activity (`IDLE_MINUTES`). Background reminder checks don't count as activity.
 - Every form carries a CSRF token, and every action that changes data uses POST.
 - Users can only open their own reports and files. Uploads are type-checked, size-limited and stored outside `/static`.
 - Inputs are range-checked.

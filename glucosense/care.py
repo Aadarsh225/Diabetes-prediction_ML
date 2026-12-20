@@ -9,6 +9,7 @@ from werkzeug.utils import secure_filename
 
 from .core import ALLOWED_UPLOADS, app, get_db, login_required
 from .ml import food_df
+from .lifestyle import ACTIVITY_GOAL, week_activity
 from .reports import build_visit_summary
 
 
@@ -267,6 +268,18 @@ def week_insights(uid, last_test, now=None):
     pct = adherence(*load_reminders(uid), now)["percent"]
     if pct is not None:
         notes.append(f"You took {pct}% of your scheduled doses." + (" Well done." if pct >= 80 else " Reminders can help you keep on track."))
+    minutes = week_activity(uid, now)
+    if minutes:
+        notes.append(f"You met the {ACTIVITY_GOAL}-minute weekly activity goal with {minutes} minutes. Keep it up."
+                     if minutes >= ACTIVITY_GOAL else
+                     f"You were active for {minutes} minutes, {ACTIVITY_GOAL - minutes} short of the {ACTIVITY_GOAL}-minute weekly goal.")
+    with get_db() as conn:
+        weights = conn.execute("SELECT kg FROM weight_logs WHERE user_id=? AND taken_on>=? ORDER BY taken_on, id",
+                               (uid, (now - timedelta(days=30)).strftime("%Y-%m-%d"))).fetchall()
+    if len(weights) > 1:
+        change = round(weights[-1]["kg"] - weights[0]["kg"], 1)
+        notes.append(f"Your weight is {'down' if change < 0 else 'up'} {abs(change)} kg over the last 30 days."
+                     if change else "Your weight has held steady over the last 30 days.")
     if last_test:
         days = (now.date() - datetime.strptime(last_test[:10], "%Y-%m-%d").date()).days
         if days >= 90:
@@ -292,6 +305,13 @@ def glucose():
             conn.execute("INSERT INTO glucose_logs (user_id, value, context, taken_at, note) VALUES (?,?,?,?,?)",
                          (uid, value, context, taken_at.strftime("%Y-%m-%d %H:%M"), request.form.get("note", "")[:200]))
         flash("Reading saved.", "success")
+        if value < 70:
+            flash(f"Low reading ({value:g} mg/dL){', which is a serious low' if value < 54 else ''}. Have 15 g of fast-acting sugar "
+                  "(half a glass of fruit juice or 3–4 glucose tablets), wait 15 minutes and check again. Repeat if you're "
+                  "still under 70. If you feel confused or faint, get help straight away.", "danger")
+        elif value >= 300:
+            flash(f"Very high reading ({value:g} mg/dL). Drink water and check again in 1–2 hours. If it stays over 300, "
+                  "or you feel sick, are vomiting or breathing fast, contact your doctor or emergency services.", "danger")
         return redirect(url_for("glucose"))
 
     since = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d %H:%M")

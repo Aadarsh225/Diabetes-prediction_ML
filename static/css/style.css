@@ -249,3 +249,5 @@ input[type=range] { padding: 0; border: 0; accent-color: var(--teal); }
 .strip-legend i { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .35rem; vertical-align: -1px; }
 .insights { margin: 0; padding-left: 1.2rem; }
 .insights li { margin-bottom: .35rem; max-width: 70ch; }
+.goal-bar { height: 8px; border-radius: 4px; background: var(--line); margin-top: .5rem; overflow: hidden; max-width: 14rem; }
+.goal-bar i { display: block; height: 100%; background: var(--teal); }

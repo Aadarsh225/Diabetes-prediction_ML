@@ -48,7 +48,8 @@ def delete_user_data(user_id):
     with get_db() as conn:
         files = conn.execute("SELECT file_path FROM prescriptions WHERE user_id=?", (user_id,)).fetchall()
         conn.execute("DELETE FROM reminder_doses WHERE reminder_id IN (SELECT id FROM reminders WHERE user_id=?)", (user_id,))
-        for table in ("history", "reminders", "prescriptions", "chat_messages", "glucose_logs", "lab_results"):
+        for table in ("history", "reminders", "prescriptions", "chat_messages", "glucose_logs", "lab_results",
+                      "weight_logs", "activity_logs"):
             conn.execute(f"DELETE FROM {table} WHERE user_id=?", (user_id,))
         for table in ("care_team", "doctor_notes"):
             conn.execute(f"DELETE FROM {table} WHERE patient_id=? OR doctor_id=?", (user_id, user_id))

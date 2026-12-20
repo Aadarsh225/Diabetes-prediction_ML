@@ -163,6 +163,8 @@ def export_data():
             "account": rows("SELECT id, username, role FROM users WHERE id=?")[0],
             "tests": rows("SELECT * FROM history WHERE user_id=? ORDER BY id"),
             "glucose_readings": rows("SELECT * FROM glucose_logs WHERE user_id=? ORDER BY taken_at"),
+            "weight": rows("SELECT kg, taken_on FROM weight_logs WHERE user_id=? ORDER BY taken_on"),
+            "activity": rows("SELECT minutes, kind, taken_on FROM activity_logs WHERE user_id=? ORDER BY taken_on"),
             "lab_hba1c": rows("SELECT hba1c, taken_on FROM lab_results WHERE user_id=? ORDER BY taken_on"),
             "reminders": rows("SELECT * FROM reminders WHERE user_id=? ORDER BY id"),
             "doses_taken": rows("SELECT d.* FROM reminder_doses d JOIN reminders r ON r.id=d.reminder_id WHERE r.user_id=?"),
