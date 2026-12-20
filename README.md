@@ -23,6 +23,9 @@ reminders, prescriptions, an AI assistant).
 | **Doctor messages** | Patients and their doctors message each other from the dashboard and the patient page. A doctor sees which messages are still waiting for a reply. |
 | **Doctor alerts** | The doctor's patient list puts first anyone with a reading under 70 or over 250 mg/dL this week, or a message waiting. |
 | **Visit summary PDF** | One page to bring to an appointment: latest risk test, 30 days of glucose (stats, a dot chart against the target band, averages by time of day) and medicines with doses taken. Doctors can download it for patients who share with them. |
+| **Follow-up dates** | A doctor sets each patient's next check-up. Patients see it on their dashboard, and overdue follow-ups are flagged on the doctor's list. |
+| **Lab HbA1c** | Patients record lab HbA1c results, colour-coded by ADA ranges, next to the estimate from their meter readings. Shown to their doctor and in the visit summary. |
+| **Password reset** | The admin can give a locked-out user a one-time temporary password, which must be replaced at the next sign-in. The temporary password is shown once and never logged. |
 | **Privacy controls** | Download all your data as JSON, or delete your account and everything in it. |
 | **Faster test entry** | The form is pre-filled from your last test, and a built-in calculator works out BMI from height and weight. |
 | **Installable app** | A web app manifest and service worker let users add GlucoSense to a phone's home screen. Static files are cached; personal pages never are, and an offline page shows when there is no connection. |

@@ -126,7 +126,7 @@ def build_report_pdf(record):
     return buffer
 
 
-def build_visit_summary(username, latest, logs, stats, adherence, medicines, days=30):
+def build_visit_summary(username, latest, logs, stats, adherence, medicines, days=30, lab=None):
     """One page to bring to an appointment: the last `days` of glucose, medicines and the latest risk test."""
     buffer = BytesIO()
     c = canvas.Canvas(buffer, pagesize=A4)
@@ -166,8 +166,11 @@ def build_visit_summary(username, latest, logs, stats, adherence, medicines, day
     y -= 75
 
     heading(y, "Glucose readings")
+    y -= 22
+    if lab:
+        line(y, "Latest lab HbA1c", f"{lab['hba1c']}% on {lab['taken_on']}")
+        y -= 17
     if stats:
-        y -= 22
         for label, value in (("Readings", str(stats["count"])), ("Average", f"{stats['mean']} mg/dL"),
                              ("Time in range (70-180 mg/dL)", f"{stats['in_range']}%"),
                              ("Estimated HbA1c (GMI)", f"{stats['gmi']}%"), ("Readings under 70 mg/dL", str(stats["lows"]))):
@@ -202,8 +205,7 @@ def build_visit_summary(username, latest, logs, stats, adherence, medicines, day
     else:
         c.setFillColor(GREY)
         c.setFont("Helvetica", 10.5)
-        c.drawString(L, y - 22, f"No readings logged in the last {days} days.")
-        y -= 22
+        c.drawString(L, y, f"No readings logged in the last {days} days.")
     y -= 25
 
     heading(y, "Medicines")

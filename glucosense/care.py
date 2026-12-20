@@ -198,6 +198,38 @@ def glucose_flag(value, context):
     return "high" if value >= high else ("mid" if value >= mid else "ok")
 
 
+def hba1c_flag(value):
+    """ADA: under 5.7% normal, 5.7-6.4% prediabetes, 6.5% and over diabetes."""
+    return "high" if value >= 6.5 else ("mid" if value >= 5.7 else "ok")
+
+
+@app.route('/lab', methods=['POST'])
+@login_required('user')
+def add_lab():
+    try:
+        value = float(request.form.get("hba1c", ""))
+        taken_on = datetime.strptime(request.form.get("taken_on", ""), "%Y-%m-%d")
+        if not 3 <= value <= 20 or taken_on > datetime.now():
+            raise ValueError
+    except ValueError:
+        flash("Enter an HbA1c between 3 and 20% and a test date that isn't in the future.", "danger")
+        return redirect(url_for("glucose") + "#lab")
+    with get_db() as conn:
+        conn.execute("INSERT INTO lab_results (user_id, hba1c, taken_on) VALUES (?,?,?)",
+                     (session["user_id"], round(value, 1), taken_on.strftime("%Y-%m-%d")))
+    flash("Lab result saved.", "success")
+    return redirect(url_for("glucose") + "#lab")
+
+
+@app.route('/lab/<int:lid>/delete', methods=['POST'])
+@login_required('user')
+def delete_lab(lid):
+    with get_db() as conn:
+        conn.execute("DELETE FROM lab_results WHERE id=? AND user_id=?", (lid, session["user_id"]))
+    flash("Lab result deleted.", "success")
+    return redirect(url_for("glucose") + "#lab")
+
+
 def glucose_stats(rows):
     values = [r["value"] for r in rows]
     if not values:
@@ -267,7 +299,10 @@ def glucose():
         rows = conn.execute("SELECT * FROM glucose_logs WHERE user_id=? ORDER BY taken_at DESC", (uid,)).fetchall()
     recent = [r for r in rows if r["taken_at"] >= since]
     chart = [{"x": r["taken_at"], "y": r["value"], "context": r["context"]} for r in reversed(recent)]
-    return render_template("glucose.html", rows=rows, stats=glucose_stats(recent), chart=chart,
+    with get_db() as conn:
+        labs = conn.execute("SELECT * FROM lab_results WHERE user_id=? ORDER BY taken_on DESC", (uid,)).fetchall()
+    return render_template("glucose.html", rows=rows, stats=glucose_stats(recent), chart=chart, labs=labs,
+                           hba1c_flag=hba1c_flag, today=datetime.now().strftime("%Y-%m-%d"),
                            contexts=GLUCOSE_CONTEXTS, flag=glucose_flag, now=datetime.now().strftime("%Y-%m-%dT%H:%M"))
 
 
@@ -310,8 +345,10 @@ def visit_summary():
         latest = conn.execute("SELECT * FROM history WHERE user_id=? ORDER BY id DESC LIMIT 1", (uid,)).fetchone()
         logs = conn.execute("SELECT * FROM glucose_logs WHERE user_id=? AND taken_at>=? ORDER BY taken_at",
                             (uid, since)).fetchall()
+        lab = conn.execute("SELECT * FROM lab_results WHERE user_id=? ORDER BY taken_on DESC LIMIT 1", (uid,)).fetchone()
     reminders, taken = load_reminders(uid)
-    pdf = build_visit_summary(username, latest, logs, glucose_stats(logs), adherence(reminders, taken, datetime.now()), reminders)
+    pdf = build_visit_summary(username, latest, logs, glucose_stats(logs), adherence(reminders, taken, datetime.now()),
+                              reminders, lab=lab)
     return send_file(pdf, as_attachment=True, mimetype="application/pdf",
                      download_name=f"GlucoSense_visit_summary_{datetime.now():%Y-%m-%d}.pdf")
 

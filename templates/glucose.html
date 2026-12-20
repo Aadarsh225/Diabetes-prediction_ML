@@ -81,6 +81,7 @@
         </section>
     </div>
 
+    <div>
     <form class="panel" method="POST">
         {{ csrf() }}
         <h2>Add a reading</h2>
@@ -94,5 +95,32 @@
             <input id="note" name="note" maxlength="200"></div>
         <button class="btn block" type="submit">Save reading</button>
     </form>
+    <section class="panel" id="lab">
+        <h2>Lab HbA1c</h2>
+        <p class="small muted">Your average blood sugar over about 3 months, from a lab test.
+            Under 5.7% is normal, 5.7–6.4% is prediabetes, 6.5% and over is in the diabetes range.</p>
+        {% if labs %}
+        <table class="small">
+            {% for l in labs[:6] %}
+            <tr><td class="nowrap">{{ l.taken_on }}</td>
+                <td class="num"><span class="tag {{ {'high': 'high', 'mid': 'mid', 'ok': 'low'}[hba1c_flag(l.hba1c)] }}">{{ l.hba1c }}%</span></td>
+                <td style="text-align:right"><form class="inline" method="POST" action="{{ url_for('delete_lab', lid=l.id) }}">{{ csrf() }}
+                    <button class="btn danger sm" type="submit" aria-label="Delete lab result from {{ l.taken_on }}">Delete</button></form></td></tr>
+            {% endfor %}
+        </table>
+        {% if stats %}<p class="small muted" style="margin-top:.6rem">Your meter readings estimate {{ stats.gmi }}% (GMI). A big gap from your lab result is worth mentioning to your doctor.</p>{% endif %}
+        {% endif %}
+        <form method="POST" action="{{ url_for('add_lab') }}" style="margin-top:.8rem">
+            {{ csrf() }}
+            <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.6rem">
+                <div class="field"><label for="hba1c">HbA1c</label>
+                    <div class="input-unit"><input id="hba1c" type="number" name="hba1c" min="3" max="20" step="0.1" inputmode="decimal" required><span>%</span></div></div>
+                <div class="field"><label for="taken_on">Test date</label>
+                    <input id="taken_on" type="date" name="taken_on" max="{{ today }}" value="{{ today }}" required></div>
+            </div>
+            <button class="btn ghost block" type="submit">Save lab result</button>
+        </form>
+    </section>
+    </div>
 </div>
 {% endblock %}

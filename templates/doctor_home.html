@@ -7,7 +7,7 @@
         Patients add you from their Account page using your username, <b>{{ session.username }}</b>.</p>
 </header>
 {% if attention %}
-<div class="flash danger" role="status">{{ attention }} patient{{ 's need' if attention > 1 else ' needs' }} attention: low or very high readings this week, or a message waiting. They are listed first.</div>
+<div class="flash danger" role="status">{{ attention }} patient{{ 's need' if attention > 1 else ' needs' }} attention: low or very high readings this week, a message waiting, or an overdue follow-up. They are listed first.</div>
 {% endif %}
 <section class="panel table-wrap">
     {% if patients %}
@@ -24,8 +24,10 @@
             <td class="num">{{ (p.glucose_avg|int ~ ' mg/dL') if p.glucose_avg else '–' }}</td>
             <td>{% if p.lows %}<span class="tag high">{{ p.lows }} low{{ 's' if p.lows > 1 }} this week</span> {% endif %}
                 {%- if p.very_high %}<span class="tag mid">{{ p.very_high }} over 250 this week</span> {% endif %}
-                {%- if p.unanswered %}<span class="tag neutral">{{ p.unanswered }} new message{{ 's' if p.unanswered > 1 }}</span>{% endif %}
-                {%- if not (p.lows or p.very_high or p.unanswered) %}<span class="muted">–</span>{% endif %}</td>
+                {%- if p.unanswered %}<span class="tag neutral">{{ p.unanswered }} new message{{ 's' if p.unanswered > 1 }}</span> {% endif %}
+                {%- if p.next_visit and p.next_visit < today %}<span class="tag mid">follow-up overdue ({{ p.next_visit }})</span>
+                {%- elif p.next_visit %}<span class="small muted">follow-up {{ p.next_visit }}</span>{% endif %}
+                {%- if not (p.lows or p.very_high or p.unanswered or p.next_visit) %}<span class="muted">–</span>{% endif %}</td>
             <td style="text-align:right"><a class="btn ghost sm" href="{{ url_for('doctor_patient', pid=p.id) }}">Open</a></td>
         </tr>
         {% endfor %}

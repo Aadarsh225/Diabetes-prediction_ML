@@ -1,10 +1,12 @@
 """Admin overview, roles and user deletion."""
 import os
+import secrets
 from datetime import datetime, timedelta
 
 from flask import abort, flash, redirect, render_template, request, session, url_for
+from werkzeug.security import generate_password_hash
 
-from .core import app, get_db, login_required
+from .core import FAILED_LOGINS, app, get_db, login_required
 
 
 # ============================================================
@@ -46,7 +48,7 @@ def delete_user_data(user_id):
     with get_db() as conn:
         files = conn.execute("SELECT file_path FROM prescriptions WHERE user_id=?", (user_id,)).fetchall()
         conn.execute("DELETE FROM reminder_doses WHERE reminder_id IN (SELECT id FROM reminders WHERE user_id=?)", (user_id,))
-        for table in ("history", "reminders", "prescriptions", "chat_messages", "glucose_logs"):
+        for table in ("history", "reminders", "prescriptions", "chat_messages", "glucose_logs", "lab_results"):
             conn.execute(f"DELETE FROM {table} WHERE user_id=?", (user_id,))
         for table in ("care_team", "doctor_notes"):
             conn.execute(f"DELETE FROM {table} WHERE patient_id=? OR doctor_id=?", (user_id, user_id))
@@ -66,6 +68,23 @@ def admin_set_role(user_id):
         conn.execute("UPDATE users SET role=? WHERE id=? AND role!='admin'", (role, user_id))
     app.logger.info("admin %s set user %s role=%s", session["user_id"], user_id, role)
     flash(f"Role changed to {role}.", "success")
+    return redirect(url_for('admin_dashboard'))
+
+
+@app.route('/admin/user/<int:user_id>/reset-password', methods=['POST'])
+@login_required('admin')
+def admin_reset_password(user_id):
+    """Give a locked-out user a one-time password; they must replace it at their next sign-in."""
+    temp = secrets.token_urlsafe(9)
+    with get_db() as conn:
+        user = conn.execute("SELECT username, role FROM users WHERE id=?", (user_id,)).fetchone()
+        if not user or user["role"] == "admin":
+            abort(404)
+        conn.execute("UPDATE users SET password=?, must_change=1 WHERE id=?", (generate_password_hash(temp), user_id))
+    FAILED_LOGINS.pop(user["username"].lower(), None)
+    app.logger.info("admin %s reset the password of user %s", session["user_id"], user_id)  # never log the password
+    flash(f"Temporary password for {user['username']}: {temp}  Give it to them privately. "
+          "They will have to choose a new one when they sign in. It won't be shown again.", "success")
     return redirect(url_for('admin_dashboard'))
 
 

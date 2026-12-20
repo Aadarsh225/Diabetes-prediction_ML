@@ -66,7 +66,7 @@ def dashboard():
         "probability": [r["probability"] for r in chronological],
     }
     with get_db() as conn:
-        doctors = conn.execute("SELECT u.id, u.username FROM care_team c JOIN users u ON u.id=c.doctor_id "
+        doctors = conn.execute("SELECT u.id, u.username, c.next_visit FROM care_team c JOIN users u ON u.id=c.doctor_id "
                                "WHERE c.patient_id=? ORDER BY u.username", (session['user_id'],)).fetchall()
         notes = conn.execute("SELECT n.text, n.created_at, n.from_patient, u.username AS doctor FROM doctor_notes n "
                              "JOIN users u ON u.id=n.doctor_id WHERE n.patient_id=? ORDER BY n.id DESC LIMIT 8",

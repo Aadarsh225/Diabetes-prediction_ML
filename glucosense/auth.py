@@ -82,7 +82,7 @@ def login():
             app.logger.info("login ok user=%s", user["id"])
             session.clear()
             session.update(user_id=user["id"], username=user["username"], role=user["role"])
-            if len(password) < 8 or password.lower() in WEAK_PASSWORDS:
+            if user["must_change"] or len(password) < 8 or password.lower() in WEAK_PASSWORDS:
                 session["must_change_password"] = True
                 return redirect(url_for("account"))
             return redirect(url_for(HOME_FOR_ROLE.get(user["role"], "index")))
@@ -114,8 +114,11 @@ def account():
                 flash("Choose a password of at least 8 characters that isn't a common one.", "danger")
             elif new != request.form.get("confirm"):
                 flash("The two new passwords don't match.", "danger")
+            elif new == request.form.get("current"):
+                flash("Choose a new password that's different from the current one.", "danger")
             else:
-                conn.execute("UPDATE users SET password=? WHERE id=?", (generate_password_hash(new), session["user_id"]))
+                conn.execute("UPDATE users SET password=?, must_change=0 WHERE id=?",
+                             (generate_password_hash(new), session["user_id"]))
                 session.pop("must_change_password", None)
                 flash("Password changed.", "success")
     with get_db() as conn:
@@ -160,6 +163,7 @@ def export_data():
             "account": rows("SELECT id, username, role FROM users WHERE id=?")[0],
             "tests": rows("SELECT * FROM history WHERE user_id=? ORDER BY id"),
             "glucose_readings": rows("SELECT * FROM glucose_logs WHERE user_id=? ORDER BY taken_at"),
+            "lab_hba1c": rows("SELECT hba1c, taken_on FROM lab_results WHERE user_id=? ORDER BY taken_on"),
             "reminders": rows("SELECT * FROM reminders WHERE user_id=? ORDER BY id"),
             "doses_taken": rows("SELECT d.* FROM reminder_doses d JOIN reminders r ON r.id=d.reminder_id WHERE r.user_id=?"),
             "prescriptions": rows("SELECT id, visit_date, doctor_note, uploaded_at FROM prescriptions WHERE user_id=?"),

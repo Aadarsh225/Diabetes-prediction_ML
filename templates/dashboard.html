@@ -16,6 +16,7 @@
 {% if doctors or notes %}
 <section class="panel" id="messages">
     <h2>Messages with your doctor</h2>
+    {% for d in doctors if d.next_visit %}<p><span class="tag neutral">Next check-up</span> {{ d.next_visit }} with {{ d.username }}</p>{% endfor %}
     {% for n in notes %}<div class="note{{ ' from-patient' if n.from_patient }}"><p>{{ n.text }}</p>
         <span class="small muted">{{ 'You to ' ~ n.doctor if n.from_patient else n.doctor }}, {{ n.created_at }}</span></div>
     {% else %}<p class="muted">No messages yet.</p>{% endfor %}

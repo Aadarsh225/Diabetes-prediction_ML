@@ -54,6 +54,9 @@
                             <option value="doctor" {{ 'selected' if u.role == 'doctor' }}>Doctor</option>
                         </select><noscript><button class="btn sm" type="submit">Save</button></noscript></form>{% endif %}</td>
                 <td style="text-align:right">{% if u.role != 'admin' %}
+                    <form class="inline" method="POST" action="{{ url_for('admin_reset_password', user_id=u.id) }}"
+                          onsubmit="return confirm('Reset the password for {{ u.username }}? Their current password will stop working.')">{{ csrf() }}
+                        <button class="btn ghost sm" type="submit" aria-label="Reset password for {{ u.username }}">Reset password</button></form>
                     <form class="inline" method="POST" action="{{ url_for('admin_delete_user', user_id=u.id) }}"
                           onsubmit="return confirm('Delete {{ u.username }} and all of their data? This cannot be undone.')">{{ csrf() }}
                         <button class="btn danger sm" type="submit" aria-label="Delete {{ u.username }}">Delete</button></form>

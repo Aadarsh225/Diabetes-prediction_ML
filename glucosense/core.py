@@ -126,6 +126,11 @@ def init_db():
                 user_id INTEGER, value REAL, context TEXT, taken_at TEXT, note TEXT,
                 FOREIGN KEY(user_id) REFERENCES users(id)
             );
+            CREATE TABLE IF NOT EXISTS lab_results (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER, hba1c REAL, taken_on TEXT,
+                FOREIGN KEY(user_id) REFERENCES users(id)
+            );
             CREATE TABLE IF NOT EXISTS care_team (
                 patient_id INTEGER, doctor_id INTEGER, created_at TEXT,
                 PRIMARY KEY (patient_id, doctor_id),
@@ -152,6 +157,10 @@ def init_db():
             conn.execute("ALTER TABLE reminders ADD COLUMN frequency TEXT DEFAULT 'once'")
         if "from_patient" not in [r["name"] for r in conn.execute("PRAGMA table_info(doctor_notes)")]:
             conn.execute("ALTER TABLE doctor_notes ADD COLUMN from_patient INTEGER DEFAULT 0")
+        if "next_visit" not in [r["name"] for r in conn.execute("PRAGMA table_info(care_team)")]:
+            conn.execute("ALTER TABLE care_team ADD COLUMN next_visit TEXT")
+        if "must_change" not in [r["name"] for r in conn.execute("PRAGMA table_info(users)")]:
+            conn.execute("ALTER TABLE users ADD COLUMN must_change INTEGER DEFAULT 0")
 
         # Old versions saved uploads under /static, where anyone could open them: move them to the private folder.
         for row in conn.execute("SELECT id, file_path FROM prescriptions WHERE file_path LIKE 'static%'").fetchall():

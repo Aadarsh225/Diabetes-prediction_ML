@@ -8,12 +8,13 @@
     <a class="btn ghost sm" href="{{ url_for('visit_summary', patient=patient.id) }}">30-day visit summary (PDF)</a>
 </header>
 
-<section class="panel grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+<section class="panel grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
     {% set latest = history[0] if history else none %}
     <div class="stat"><b>{{ (latest.probability|round|int ~ '%') if latest and latest.probability is not none else '–' }}</b><span>latest risk{{ ' (' ~ latest.date[:10] ~ ')' if latest }}</span></div>
     <div class="stat"><b>{{ history|length }}</b><span>tests taken</span></div>
     <div class="stat"><b>{{ stats.mean if stats else '–' }}</b><span>glucose avg, 30 days (mg/dL)</span></div>
     <div class="stat"><b>{{ (stats.in_range ~ '%') if stats else '–' }}</b><span>readings in 70–180 range</span></div>
+    <div class="stat"><b>{{ (labs[0].hba1c ~ '%') if labs else '–' }}</b><span>lab HbA1c{{ ' (' ~ labs[0].taken_on ~ ')' if labs }}</span></div>
 </section>
 
 <div class="grid split">
@@ -54,6 +55,16 @@
         </section>
     </div>
     <div>
+        <form class="panel" method="POST" action="{{ url_for('set_follow_up', pid=patient.id) }}">
+            {{ csrf() }}
+            <h2>Next follow-up</h2>
+            <p class="small muted">{% if patient.next_visit %}Currently {{ patient.next_visit }}{{ ', overdue' if patient.next_visit < today }}.
+                {% else %}None set.{% endif %} {{ patient.username }} sees this date on their dashboard.</p>
+            <div class="row"><label class="sr-only" for="next_visit">Follow-up date</label>
+                <input id="next_visit" type="date" name="next_visit" value="{{ patient.next_visit or '' }}" style="flex:1">
+                <button class="btn" type="submit">Save</button></div>
+            <p class="small muted" style="margin:.5rem 0 0">Clear the date and save to remove it.</p>
+        </form>
         <form class="panel" method="POST">
             {{ csrf() }}
             <h2>Send a message</h2>

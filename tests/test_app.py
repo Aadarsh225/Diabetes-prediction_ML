@@ -515,6 +515,54 @@ class AppTest(unittest.TestCase):
         p.post("/care/share", data={"doctor": doc_name})
         self.assertEqual(doc.get(f"/visit-summary?patient={pid}").mimetype, "application/pdf")
 
+    def test_admin_password_reset_forces_change(self):
+        import re
+        p = self.new_user()
+        with p.session_transaction() as s:
+            uid, name = s["user_id"], s["username"]
+        r = self.admin().post(f"/admin/user/{uid}/reset-password", follow_redirects=True)
+        temp = re.search(rb"Temporary password for \w+: ([\w-]+)", r.data).group(1).decode()
+        c = appmod.app.test_client()
+        self.assertEqual(c.post("/login", data={"username": name, "password": "password123"}).status_code, 200)  # old one is gone
+        self.assertIn("/account", c.post("/login", data={"username": name, "password": temp}).headers["Location"])
+        self.assertIn("/account", c.get("/dashboard").headers["Location"])
+        r = c.post("/account", data={"current": temp, "new": temp, "confirm": temp}, follow_redirects=True)
+        self.assertIn(b"different from the current one", r.data)
+        c.post("/account", data={"current": temp, "new": "brand-new-pw-1", "confirm": "brand-new-pw-1"})
+        self.assertEqual(c.get("/dashboard").status_code, 200)
+        c.post("/logout")
+        self.assertIn("/index", c.post("/login", data={"username": name, "password": "brand-new-pw-1"}).headers["Location"])
+        self.assertEqual(self.admin().post("/admin/user/1/reset-password").status_code, 404)  # not for admins
+
+    def test_follow_up_dates(self):
+        doc, _, doc_name = self.make_doctor()
+        p = self.new_user()
+        with p.session_transaction() as s:
+            pid = s["user_id"]
+        self.assertEqual(doc.post(f"/doctor/patient/{pid}/follow-up", data={"next_visit": "2030-01-01"}).status_code, 404)
+        p.post("/care/share", data={"doctor": doc_name})
+        doc.post(f"/doctor/patient/{pid}/follow-up", data={"next_visit": "2030-01-15"})
+        self.assertIn(b"2030-01-15 with " + doc_name.encode(), p.get("/dashboard").data)
+        doc.post(f"/doctor/patient/{pid}/follow-up", data={"next_visit": "2020-01-15"})
+        self.assertIn(b"follow-up overdue", doc.get("/doctor").data)
+        doc.post(f"/doctor/patient/{pid}/follow-up", data={"next_visit": ""})
+        self.assertNotIn(b"Next check-up", p.get("/dashboard").data)
+
+    def test_lab_hba1c(self):
+        p = self.new_user()
+        self.assertIn(b"between 3 and 20", p.post("/lab", data={"hba1c": "45", "taken_on": "2026-01-01"},
+                                                  follow_redirects=True).data)
+        p.post("/lab", data={"hba1c": "6.8", "taken_on": "2026-01-01"})
+        page = p.get("/glucose").data
+        self.assertIn(b"6.8%", page)
+        with appmod.get_db() as conn:
+            lid = conn.execute("SELECT id FROM lab_results ORDER BY id DESC").fetchone()["id"]
+        self.new_user().post(f"/lab/{lid}/delete")  # someone else can't delete it
+        self.assertIn(b"6.8%", p.get("/glucose").data)
+        self.assertEqual(p.get("/visit-summary").mimetype, "application/pdf")
+        p.post(f"/lab/{lid}/delete")
+        self.assertNotIn(b"6.8%", p.get("/glucose").data)
+
     def test_glucose_csv_export_permissions(self):
         doc, _, doc_name = self.make_doctor()
         p = self.new_user()

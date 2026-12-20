@@ -13,7 +13,7 @@ from .ml import future_risk_forecast
 # ============================================================
 def linked_patient(patient_id):
     with get_db() as conn:
-        return conn.execute("SELECT u.id, u.username FROM care_team c JOIN users u ON u.id=c.patient_id "
+        return conn.execute("SELECT u.id, u.username, c.next_visit FROM care_team c JOIN users u ON u.id=c.patient_id "
                             "WHERE c.doctor_id=? AND c.patient_id=?", (session["user_id"], patient_id)).fetchone()
 
 
@@ -24,7 +24,7 @@ def doctor_home():
     since, week = ((now - timedelta(days=d)).strftime("%Y-%m-%d %H:%M") for d in (30, 7))
     with get_db() as conn:
         patients = conn.execute("""
-            SELECT u.id, u.username,
+            SELECT u.id, u.username, c.next_visit,
                    (SELECT COUNT(*) FROM history h WHERE h.user_id=u.id) AS tests,
                    (SELECT probability FROM history h WHERE h.user_id=u.id ORDER BY id DESC LIMIT 1) AS latest,
                    (SELECT date FROM history h WHERE h.user_id=u.id ORDER BY id DESC LIMIT 1) AS latest_date,
@@ -38,9 +38,27 @@ def doctor_home():
             WHERE c.doctor_id=?
         """, (since, week, week, session["user_id"])).fetchall()
     # patients needing attention first, then by latest risk
-    flagged = lambda p: bool(p["lows"] or p["very_high"] or p["unanswered"])  # noqa: E731
+    today = now.strftime("%Y-%m-%d")
+    flagged = lambda p: bool(p["lows"] or p["very_high"] or p["unanswered"] or (p["next_visit"] or "9") < today)  # noqa: E731
     patients = sorted(patients, key=lambda p: (not flagged(p), -(p["latest"] or -1)))
-    return render_template("doctor_home.html", patients=patients, attention=sum(map(flagged, patients)))
+    return render_template("doctor_home.html", patients=patients, attention=sum(map(flagged, patients)), today=today)
+
+
+@app.route('/doctor/patient/<int:pid>/follow-up', methods=['POST'])
+@login_required('doctor')
+def set_follow_up(pid):
+    if not linked_patient(pid):
+        abort(404)
+    when = request.form.get("next_visit", "")
+    try:
+        when = datetime.strptime(when, "%Y-%m-%d").strftime("%Y-%m-%d") if when else None
+    except ValueError:
+        flash("Enter the follow-up as a date.", "danger")
+        return redirect(url_for('doctor_patient', pid=pid))
+    with get_db() as conn:
+        conn.execute("UPDATE care_team SET next_visit=? WHERE patient_id=? AND doctor_id=?", (when, pid, session["user_id"]))
+    flash(f"Follow-up set for {when}." if when else "Follow-up cleared.", "success")
+    return redirect(url_for('doctor_patient', pid=pid))
 
 
 @app.route('/care/message', methods=['POST'])
@@ -78,6 +96,7 @@ def doctor_patient(pid):
     with get_db() as conn:
         history = conn.execute("SELECT * FROM history WHERE user_id=? ORDER BY id DESC", (pid,)).fetchall()
         logs = conn.execute("SELECT * FROM glucose_logs WHERE user_id=? ORDER BY taken_at DESC", (pid,)).fetchall()
+        labs = conn.execute("SELECT * FROM lab_results WHERE user_id=? ORDER BY taken_on DESC LIMIT 5", (pid,)).fetchall()
         notes = conn.execute("SELECT * FROM doctor_notes WHERE patient_id=? AND doctor_id=? ORDER BY id DESC LIMIT 30",
                              (pid, session["user_id"])).fetchall()
     recent = [r for r in logs if r["taken_at"] >= since]
@@ -85,5 +104,6 @@ def doctor_patient(pid):
              "glucose": [r["glucose"] for r in reversed(history)],
              "probability": [r["probability"] for r in reversed(history)]}
     return render_template("doctor_patient.html", patient=patient, history=history, logs=logs[:15],
-                           stats=glucose_stats(recent), notes=notes, chart=chart,
+                           stats=glucose_stats(recent), notes=notes, chart=chart, labs=labs,
+                           today=datetime.now().strftime("%Y-%m-%d"),
                            forecast=future_risk_forecast(pid), flag=glucose_flag)
